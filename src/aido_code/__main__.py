@@ -102,6 +102,11 @@ def _run_interactive(session, store, lang: str) -> None:
         reset_interactive_lang(token)
 
 
+def _prompt_command(request: str, lang: str) -> int:
+    print(f"Error: unsupported request: {request}", file=sys.stderr)
+    return 2
+
+
 def main(argv: list[str] | None = None) -> int:
     if argv is None:
         argv = sys.argv[1:]
@@ -113,12 +118,33 @@ def main(argv: list[str] | None = None) -> int:
         # An unqualified CLI invocation keeps its established English output.
         # Catalog lookup itself defaults to French; explicit CLI/environment
         # selection controls the interactive language.
-        interface = _interactive() and (not argv or argv[0] in ("resume", "--continue", "-c"))
+        interface = (not argv or argv[0] in ("resume", "--continue", "-c")) and _interactive()
         default = "fr" if interface else "en"
         lang = resolve_lang(lang_arg, {"AIDO_LANG": os.environ.get("AIDO_LANG", default)})
     except LanguageError as exc:
         print(f"Error: {exc}", file=sys.stderr)
         return 2
+
+    if argv and argv[0] == "-p":
+        if len(argv) > 2 or (len(argv) == 2 and argv[1].startswith("-")):
+            print(f"Error: usage: {prog} -p [request]", file=sys.stderr)
+            return 2
+        if len(argv) == 2:
+            request = argv[1]
+        else:
+            try:
+                if sys.stdin.isatty():
+                    print(f"Error: usage: {prog} -p [request]", file=sys.stderr)
+                    return 2
+                request = sys.stdin.read()
+            except (OSError, UnicodeError) as exc:
+                print(f"Error: could not read request: {exc}", file=sys.stderr)
+                return 1
+        request = request.strip()
+        if not request or len(request.splitlines()) != 1:
+            print(f"Error: usage: {prog} -p [request]", file=sys.stderr)
+            return 2
+        return _prompt_command(request, lang)
 
     if argv and argv[0] in ("version", "v"):
         if len(argv) != 1:
