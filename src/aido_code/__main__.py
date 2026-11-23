@@ -137,7 +137,7 @@ def main(argv: list[str] | None = None) -> int:
                     print(f"Error: usage: {prog} -p [request]", file=sys.stderr)
                     return 2
                 request = sys.stdin.read()
-            except (OSError, UnicodeError) as exc:
+            except (OSError, UnicodeError, ValueError) as exc:
                 print(f"Error: could not read request: {exc}", file=sys.stderr)
                 return 1
         request = request.strip()

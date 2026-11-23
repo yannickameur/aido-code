@@ -75,7 +75,7 @@ def test_invalid_request_is_usage_error(isolated, monkeypatch, capsys, args, val
         assert stream.reads == 0
 
 
-@pytest.mark.parametrize("error", [OSError("broken pipe"), UnicodeError("bad encoding")])
+@pytest.mark.parametrize("error", [OSError("broken pipe"), UnicodeError("bad encoding"), ValueError("closed stdin")])
 def test_read_error_is_io_error(isolated, monkeypatch, capsys, error):
     stream = Input()
     monkeypatch.setattr(stream, "read", lambda: (_ for _ in ()).throw(error))
