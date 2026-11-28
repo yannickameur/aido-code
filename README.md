@@ -87,10 +87,11 @@ becomes its own product, here.
 ## Quick start
 
 AIDO Code and its engine are published as GitHub Releases, not on PyPI.
-Install the released v0.2.3 frontend and v0.2.2 engine in a fresh environment:
+Python 3.14 is the supported interpreter for this checkout. To install the
+released v0.2.3 frontend and v0.2.2 engine in a fresh environment:
 
 ```bash
-python3 -m venv .venv
+python3.14 -m venv .venv
 . .venv/bin/activate
 pip install \
   https://github.com/yannickameur/ai-dev-orchestrator/releases/download/v0.2.2/ai_dev_orchestrator-0.2.2-py3-none-any.whl \

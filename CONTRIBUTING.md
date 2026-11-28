@@ -60,16 +60,19 @@ governed flow to build is not the same as building it.
 
 ## Local development
 
+Use Python 3.14 for development and offline QA. Create a separate
+environment with `python3.14 -m venv .venv` in the development checkout.
+
 **Normal installation** (using AIDO Code, or contributing docs/specs
-only): `pip install -e .` from this repository pulls in
-`ai-dev-orchestrator` as an ordinary dependency — no sibling checkout,
-no manual worker registry; see `README.md`, "Quick start".
+only): install the released engine wheel from the README's Quick start
+into the development environment, then run `python -m pip install -e ".[test]"`
+from this checkout.
 
 **Dual-repo engine development** (changing `ai-dev-orchestrator` itself
 and testing those changes against AIDO Code before a new engine version
 is published):
 
-1. Create/use a Python environment for this work (e.g. a venv).
+1. Activate the Python 3.14 development environment.
 2. Install the engine from a sibling checkout in editable mode:
    ```bash
    python -m pip install -e ../ai-dev-orchestrator

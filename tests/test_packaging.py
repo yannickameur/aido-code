@@ -7,9 +7,14 @@ distribution, never the old ``orchestrator`` PyPI name.
 from __future__ import annotations
 
 import re
+import tomllib
 from pathlib import Path
 
 PYPROJECT_TEXT = (Path(__file__).resolve().parent.parent / "pyproject.toml").read_text()
+
+
+def test_requires_python_314_only() -> None:
+    assert tomllib.loads(PYPROJECT_TEXT)["project"]["requires-python"] == ">=3.14,<3.15"
 
 
 class TestEngineDependencyMetadata:
