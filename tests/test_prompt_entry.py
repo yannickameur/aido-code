@@ -85,3 +85,27 @@ def test_read_error_is_io_error(isolated, monkeypatch, capsys, error):
     out, err = capsys.readouterr()
     assert out == ""
     assert "could not read request" in err
+
+
+@pytest.mark.parametrize("request_text", [
+    "don't run the project",
+    "ne continue pas le projet",
+    "run the project and show status",
+    "show status and lancer le projet",
+    "continue the project 不要",
+    "status and delete everything",
+    "status workers",
+    "which workers are available?",
+    "why is WI-01 waiting?",
+    "hello",
+    "\x1b[2Jhello",
+])
+def test_unsupported_intent_never_opens_project(monkeypatch, capsys, request_text):
+    monkeypatch.setattr(entrypoint, "load_project_command_context", lambda *a: pytest.fail("project access"))
+    monkeypatch.setattr(entrypoint, "build_status_output", lambda *a, **k: pytest.fail("status access"))
+    monkeypatch.setattr(entrypoint.EngineClient, "from_config", lambda *a, **k: pytest.fail("engine access"))
+    assert entrypoint.main(["-p", request_text]) == 2
+    out, err = capsys.readouterr()
+    assert not out
+    assert "unsupported request" in err
+    assert "\x1b" not in err
