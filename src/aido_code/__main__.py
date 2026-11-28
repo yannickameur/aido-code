@@ -2,12 +2,15 @@
 
 from __future__ import annotations
 
-import sys
 import os
+import sys
+from collections.abc import Iterator
+from contextlib import contextmanager, nullcontext
 from pathlib import Path
 
-from aido_code.engine_client import EngineClient, EngineError
+from aido_code.engine_client import EngineClient, EngineError, RunResult
 from aido_code.engine_plan import EnginePlanError, build_engine_plan
+from aido_code.intent import Intent, interpret
 from aido_code.project_command import load_project_command_context
 from aido_code.project_init import run_init
 from aido_code.project_manifest import ProjectManifestError
@@ -15,14 +18,30 @@ from aido_code.project_resources import ProjectResourcesError
 from aido_code.roadmap import RoadmapError
 from aido_code.i18n import LanguageError, reset_interactive_lang, resolve_lang, set_interactive_lang, t
 from aido_code.live_run import INTERRUPTED_NOTICE, LiveRunRenderer, run_interruptibly
-from aido_code.repl import build_status_output, format_run, run
+from aido_code.repl import build_status_output, format_run, run, sanitize_for_terminal
 from aido_code.session import SessionError, SessionStore
 from aido_code.session_commands import pick_session, resume_selected
 from aido_code.version_info import format_versions
 from orchestrator.worker_registry import WorkerRegistryError
 
 
-def _project_command(command: str) -> int:
+@contextmanager
+def _isolated_stdin() -> Iterator[None]:
+    """Give engine children EOF on fd 0 and restore the caller's descriptor."""
+    inheritable = os.get_inheritable(0)
+    original = os.dup(0)
+    try:
+        with open(os.devnull, "rb") as empty:
+            try:
+                os.dup2(empty.fileno(), 0)
+                yield
+            finally:
+                os.dup2(original, 0, inheritable=inheritable)
+    finally:
+        os.close(original)
+
+
+def _project_command(command: str, *, prompt: bool = False, lang: str = "en") -> int:
     try:
         context = load_project_command_context("aido.yaml")
         if command == "validate":
@@ -34,12 +53,14 @@ def _project_command(command: str) -> int:
             print("Error: Current milestone is DRAFT. Not executable.", file=sys.stderr)
             return 1
         plan = build_engine_plan(context.manifest, context.roadmap, context.resources)
-        with EngineClient.from_config(plan, worker_registry=context.worker_registry) as client:
-            result = run_interruptibly(client, LiveRunRenderer(sys.stdout))
+        stdin = _isolated_stdin() if prompt else nullcontext()
+        progress = sys.stderr if prompt else sys.stdout
+        with stdin, EngineClient.from_config(plan, worker_registry=context.worker_registry) as client:
+            result: RunResult | None = run_interruptibly(client, LiveRunRenderer(progress, lang=lang))
             if result is None:
                 print(INTERRUPTED_NOTICE, file=sys.stderr)
                 return 130
-            print(format_run(result, include_events=False))
+            print(format_run(result, include_events=False, lang=lang))
         return 0
     except (ProjectManifestError, RoadmapError, ProjectResourcesError,
             WorkerRegistryError, EnginePlanError, EngineError, OSError, ValueError) as exc:
@@ -103,7 +124,12 @@ def _run_interactive(session, store, lang: str) -> None:
 
 
 def _prompt_command(request: str, lang: str) -> int:
-    print(f"Error: unsupported request: {request}", file=sys.stderr)
+    intent = interpret(request, noninteractive=True).intent
+    if intent is Intent.STATUS:
+        return _status_command(probe=False)
+    if intent is Intent.RUN:
+        return _project_command("run", prompt=True, lang=lang)
+    print(f"Error: unsupported request: {sanitize_for_terminal(request)}", file=sys.stderr)
     return 2
 
 
@@ -137,6 +163,9 @@ def main(argv: list[str] | None = None) -> int:
                     print(f"Error: usage: {prog} -p [request]", file=sys.stderr)
                     return 2
                 request = sys.stdin.read()
+            except KeyboardInterrupt:
+                print(INTERRUPTED_NOTICE, file=sys.stderr)
+                return 130
             except (OSError, UnicodeError, ValueError) as exc:
                 print(f"Error: could not read request: {exc}", file=sys.stderr)
                 return 1
@@ -144,7 +173,11 @@ def main(argv: list[str] | None = None) -> int:
         if not request or len(request.splitlines()) != 1:
             print(f"Error: usage: {prog} -p [request]", file=sys.stderr)
             return 2
-        return _prompt_command(request, lang)
+        try:
+            return _prompt_command(request, lang)
+        except KeyboardInterrupt:
+            print(INTERRUPTED_NOTICE, file=sys.stderr)
+            return 130
 
     if argv and argv[0] in ("version", "v"):
         if len(argv) != 1:
