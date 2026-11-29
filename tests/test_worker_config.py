@@ -386,3 +386,19 @@ def test_bmax_override_invalid_policy_fails_validation(
 
     with pytest.raises(WorkerRegistryError, match="selection.preferred_provider"):
         load_worker_registry()
+
+
+def test_worker_probe_reports_inventory_as_provider_status() -> None:
+    from orchestrator.engine import ProviderSnapshot, WorkerSnapshot
+
+    from aido_code.repl import format_workers
+
+    worker = WorkerSnapshot(
+        worker_id="ollama", display_name="Local", enabled=True, provider="ollama",
+        backend="codex", capabilities=("development",), priority=100,
+        default_profile_id="standard", model="missing:latest",
+    )
+    provider = ProviderSnapshot(
+        provider="ollama", available=True, reason="available", installed_models=("other:latest",),
+    )
+    assert "probe=provider available" in format_workers((worker,), {"ollama": provider})

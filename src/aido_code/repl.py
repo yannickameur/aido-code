@@ -258,6 +258,8 @@ def _worker_probe_state(worker: WorkerSnapshot, provider_states: dict[str, Provi
     if state is None:
         return "unknown"
     if state.available:
+        if getattr(state, "installed_models", None) is not None:
+            return "provider available"
         return "available"
     if state.reason.startswith("probe_error"):
         return sanitize_for_terminal(state.reason)
