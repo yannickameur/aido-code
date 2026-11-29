@@ -389,7 +389,9 @@ def test_bmax_override_invalid_policy_fails_validation(
 
 
 def test_worker_probe_reports_inventory_as_provider_status() -> None:
-    from orchestrator.engine import ProviderSnapshot, WorkerSnapshot
+    from types import SimpleNamespace
+
+    from orchestrator.engine import WorkerSnapshot
 
     from aido_code.repl import format_workers
 
@@ -398,7 +400,7 @@ def test_worker_probe_reports_inventory_as_provider_status() -> None:
         backend="codex", capabilities=("development",), priority=100,
         default_profile_id="standard", model="missing:latest",
     )
-    provider = ProviderSnapshot(
+    provider = SimpleNamespace(
         provider="ollama", available=True, reason="available", installed_models=("other:latest",),
     )
     assert "probe=provider available" in format_workers((worker,), {"ollama": provider})
