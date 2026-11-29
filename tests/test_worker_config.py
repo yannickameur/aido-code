@@ -15,7 +15,8 @@ from textwrap import dedent
 import pytest
 import yaml
 from orchestrator.providers.adapter import ProviderAdapter
-from orchestrator.providers.contracts import ProviderAvailability, ProviderState, UnavailabilityReason
+from orchestrator.providers.contracts import ProviderAvailability, ProviderState
+from orchestrator.providers.ollama_adapter import OllamaAdapter
 from orchestrator.quota_manager import QuotaManager, QuotaPolicy
 from orchestrator.worker_registry import WorkerRegistryError
 from orchestrator.worker_selector import WorkerSelectionRequest, WorkerSelector
@@ -257,26 +258,32 @@ _NOW = datetime(2026, 11, 1, tzinfo=timezone.utc)
 
 
 class _OfflineAdapter(ProviderAdapter):
-    def __init__(self, provider: str, *, available: bool = True) -> None:
+    def __init__(self, provider: str) -> None:
         self.provider = provider
-        self.available = available
 
     async def probe(self) -> ProviderState:
         return ProviderState(
             provider=self.provider,
-            availability=ProviderAvailability(
-                available=self.available, observed_at=_NOW,
-                reason=None if self.available else UnavailabilityReason.UNKNOWN,
-            ),
+            availability=ProviderAvailability(available=True, observed_at=_NOW),
             observed_at=_NOW,
         )
 
 
 def _select_development_pair(registry, *, ollama_available: bool = True) -> tuple[str, str]:
-    adapters = {
-        provider: _OfflineAdapter(provider, available=provider != "ollama" or ollama_available)
+    async def get_local_inventory(url: str, timeout: float) -> tuple[int, bytes]:
+        if not ollama_available:
+            return 503, b""
+        if url.endswith("/api/tags"):
+            return 200, b'{"models":[{"name":"qwen3.5:9b"}]}'
+        assert url.endswith("/api/ps")
+        return 200, b'{"models":[]}'
+
+    adapters: dict[str, ProviderAdapter] = {
+        provider: _OfflineAdapter(provider)
         for provider in {worker.provider for worker in registry.enabled_workers()}
     }
+    if "ollama" in adapters:
+        adapters["ollama"] = OllamaAdapter(http_get=get_local_inventory, clock=lambda: _NOW)
     quota = QuotaManager(adapters, QuotaPolicy(state_ttl=timedelta(hours=1)), clock=lambda: _NOW)
     selector = WorkerSelector(registry.enabled_workers(), quota, registry.selection_policy)
 
