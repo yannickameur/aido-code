@@ -219,18 +219,6 @@ class TestResolveSourcesDoesNotWrite:
 
 
 class TestCombinedObjectiveTemplate:
-    def _assert_three_sections_in_order(
-        self, objective: str, *, initial_prompt: str, milestone_id: str, milestone_objective: str
-    ) -> None:
-        prompt_index = objective.find(initial_prompt)
-        milestone_header_index = objective.find(f"--- Current milestone objective (ROADMAP.md, {milestone_id}) ---")
-        milestone_objective_index = objective.find(milestone_objective, milestone_header_index)
-        sources_header_index = objective.find("--- Declared sources (ROADMAP.md, ## Sources) ---")
-
-        assert prompt_index == 0
-        assert -1 < milestone_header_index
-        assert prompt_index < milestone_header_index < milestone_objective_index < sources_header_index
-
     def test_fixture_one_with_sources(self, tmp_path: Path) -> None:
         manifest_path = _make_project(
             tmp_path,
@@ -243,14 +231,13 @@ class TestCombinedObjectiveTemplate:
 
         resolved = resolve_project_resources(manifest, roadmap)
 
-        self._assert_three_sections_in_order(
-            resolved.mvp_objective,
-            initial_prompt=manifest.initial_prompt,
-            milestone_id="m1",
-            milestone_objective="Ship the first milestone.",
+        assert resolved.mvp_objective == (
+            "Read ROADMAP.md and the project resources referenced by it.\n\n\n"
+            "--- Current milestone objective (ROADMAP.md, m1) ---\n"
+            "Ship the first milestone.\n\n"
+            "--- Declared sources (ROADMAP.md, ## Sources) ---\n"
+            "resources/specification.md"
         )
-        assert "resources/specification.md" in resolved.mvp_objective
-        assert "(none)" not in resolved.mvp_objective
 
     def test_fixture_two_without_sources_uses_none_placeholder(self, tmp_path: Path) -> None:
         manifest_path = _make_project(
@@ -265,22 +252,17 @@ class TestCombinedObjectiveTemplate:
 
         resolved = resolve_project_resources(manifest, roadmap)
 
-        self._assert_three_sections_in_order(
-            resolved.mvp_objective,
-            initial_prompt=manifest.initial_prompt,
-            milestone_id="m1",
-            milestone_objective="Deliver the second milestone's scope only.",
-        )
         assert resolved.sources == ()
-        assert resolved.mvp_objective.endswith("(none)")
+        assert resolved.mvp_objective == (
+            "Follow the project contract exactly, nothing more.\n\n\n"
+            "--- Current milestone objective (ROADMAP.md, m1) ---\n"
+            "Deliver the second milestone's scope only.\n\n"
+            "--- Declared sources (ROADMAP.md, ## Sources) ---\n"
+            "(none)"
+        )
 
 
 class TestResolveSourcesDirectly:
-    def test_empty_sources_returns_empty_tuple(self, tmp_path: Path) -> None:
-        workspace = tmp_path / "workspace"
-        workspace.mkdir()
-        assert resolve_sources((), workspace=workspace) == ()
-
     def test_resolves_and_confines_a_valid_source(self, tmp_path: Path) -> None:
         workspace = tmp_path / "workspace"
         workspace.mkdir()
@@ -293,27 +275,6 @@ class TestResolveSourcesDirectly:
 
 
 class TestBuildMvpObjectiveDirectly:
-    def test_no_sources_renders_none_placeholder(self, tmp_path: Path) -> None:
-        workspace = tmp_path / "workspace"
-        workspace.mkdir()
-        objective = build_mvp_objective(
-            initial_prompt="Do the thing.",
-            milestone_id="m1",
-            milestone_objective="The objective.",
-            resolved_sources=(),
-            workspace=workspace,
-        )
-        expected = (
-            "Do the thing.\n"
-            "\n"
-            "--- Current milestone objective (ROADMAP.md, m1) ---\n"
-            "The objective.\n"
-            "\n"
-            "--- Declared sources (ROADMAP.md, ## Sources) ---\n"
-            "(none)"
-        )
-        assert objective == expected
-
     def test_sources_rendered_workspace_relative_one_per_line(self, tmp_path: Path) -> None:
         workspace = tmp_path / "workspace"
         workspace.mkdir()
