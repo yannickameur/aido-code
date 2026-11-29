@@ -296,20 +296,6 @@ parity: `aido init` is entirely this project's own logic
 (`aido_code.project_init`), never a call into the engine. This project
 still never imports private helpers from `orchestrator.cli`.
 
-### Future command syntax (not yet built — M2/M3/M4/M6, binary name already `aido`)
-
-The binary name itself is no longer a gate for any of these — only the
-commands themselves remain unbuilt:
-
-```
-aido resume
-aido resume <session-id>
-aido --continue
-aido -c
-aido -p "status"
-aido doctor
-```
-
 ## M9+
 
 Only as real needs are established: background jobs, attach, logs,

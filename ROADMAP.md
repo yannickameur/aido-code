@@ -45,7 +45,7 @@ decision belongs to the engine.
 | M2 — Sessions and resume | `DONE` |
 | M2.1 — Graceful interactive interruption | `DONE` |
 | M2.2 — CLI-level `aido status` parity | `DONE` |
-| Read-only `aido version` / `aido v` and `/version` / `/v` | `DONE` (unreleased) |
+| Read-only `aido version` / `aido v` and `/version` / `/v` | `DONE` (released in v0.2.2) |
 | M2.3 — Worker pool aligned with validated providers | `DONE` |
 | M3 — Conversational piloting and live execution | `PARTIAL` (historical outcome, see below) |
 | M3.1 — Live operational UX and conversational completion | `DONE` (governed acceptance 2026-10-10) |
@@ -76,41 +76,6 @@ and resume PASS on `p211-live7`). No non-empty real `thinking` text was
 observed; suppression is proven by deterministic synthetic tests.
 
 ## Future work
-
-### M3.6 — Two priority local Qwen workers (governed implementation completed)
-
-**2026-10-31 decision:** prioritize this over M4-M6. Track through [AIDO Code issue #17](https://github.com/yannickameur/aido-code/issues/17) and [engine P2 issue #63](https://github.com/yannickameur/ai-dev-orchestrator/issues/63). Run locally on **BMAX Ubuntu** against GitHub repositories, not GitLab or Mac; no iOS/SwiftUI, new UI, or unrelated scope.
-
-Add two workers in AIDO's **global** registry (`worker_config.py` resolves `$XDG_CONFIG_HOME/aido/workers.yaml` then packaged defaults): `qwen_developer` and `qwen_reviewer`, both enabled, `provider: ollama`, initial model `qwen3.5:9b`, `development` capability, separate worker identities and sessions. Do not impose a BMAX-specific default on every installed AIDO or put workers in project `aido.yaml`. On the BMAX, configure an opt-in override while preserving cloud fallback. Show observed facts with existing `/workers` / `/status --probe`; no fake quota.
-
-**Critical policy test:** when both Qwen workers and cloud workers are available, local-first **DEV A = Qwen Developer; DEV B = Qwen Reviewer** despite default cross-provider review preference. `DEV_B.worker_id != DEV_A.worker_id` stays absolute, but there is no false provider/model diversity claim. Only opt-in BMAX installations should change selection behavior. If Ollama is unreachable, use eligible cloud workers without inventing quota resets.
-
-**Governed WorkItems to prepare after the engine P2 compatibility is validated:**
-
-#### WI-M3.6-01 — Global Qwen workers and opt-in local-first wiring
-
-Dependencies: none
-Capabilities: development
-
-Acceptance criteria:
-
-- Use the existing schema and loading path; add/document two distinct Ollama worker identities with priority over cloud only in explicit BMAX configuration; no globally enabled Ollama for users who did not opt in.
-- Reuse the engine's local-first selection policy once delivered; do not rebuild `WorkerSelector`, `QuotaManager`, or model detection inside the frontend.
-- Offline tests cover global registry, two identities, precedence vs cloud, fallback, validation and unchanged behavior for non-opt-in installations.
-
-#### WI-M3.6-02 — Integrate and verify BMAX release
-
-Dependencies: WI-M3.6-01
-Capabilities: development
-
-Acceptance criteria:
-
-- Verify compatible engine release is installed in a separate stable venv; never edit the active venv in place or import the editable checkout being modified as controller.
-- Test existing frontend commands `/workers`, `/status`, `/status --probe`, `aido version`/`aido v`, plus full offline CI.
-- Run real BMAX AIDO→Ralph→Qwen DEV A→different Qwen DEV B→deterministic QA PASS→governed Git merge on a disposable Git project. Verify BMAX/Ollama is the actual inference source; no false success.
-- Publish only with passing tests, governed acceptance and documented rollback. Indicative target `v0.2.3` after engine v0.2.2 (confirm actual tags); GitHub wheel, sdist, checksums; no PyPI.
-
-**State gate verified:** local persisted state was inspected before switching the current milestone to M3.6. WI-M3.6-01 and WI-M3.6-02 completed through the installed stable AIDO controller, distinct DEV phases, deterministic QA and governed merge. The final QA passed 461 tests on `904195e`; PR #19 merged the identical source tree at `be76fc6` with Python 3.10/3.12 CI green. The current milestone contract below remains unchanged for persisted-state compatibility. Final release/deployment evidence is recorded separately in [BMAX deployment](docs/BMAX_DEPLOYMENT.md).
 
 ### M4 — Non-interactive mode
 
@@ -197,33 +162,21 @@ create a new agent, launch a development cycle, or reorder M4-M6 now.
   are verified in [deployment evidence](docs/M36_ACCEPTANCE.json).
   PyPI publication remains a separate, undecided step.
 
-## Next milestone to discuss
+## Current status and next step
 
-M3.6, engine v0.2.2 and AIDO Code v0.2.3 are DONE: governed implementation,
-full offline suites, green CI, two real sequential Qwen sessions, deterministic
-QA, governed merge, published artifacts, deployment and exercised rollback.
-The [M3.6 milestone contract](#archived-milestone-m36) is preserved below.
-Installed AIDO Code v0.2.3 / engine v0.2.2 report `m3.6` as the current
-persisted MVP with aggregate status `running` and both M3.6 WorkItems
-`completed`. WI-M3.6-02 retains a historical wait record and there are zero
-executions recorded as `running`. The read-only check found no persisted
-`m4` or proposed M4 WorkItem IDs. The historical records and all SQLite
-files remain intact. See [M3.6 evidence](docs/BMAX_DEPLOYMENT.md).
+M3.6 is shipped with two local workers, cloud fallback and an exercised
+rollback. See the [deployment evidence](docs/BMAX_DEPLOYMENT.md) and the
+[archived milestone](#archived-milestone-m36).
 
-M4 is approved. Engine v0.2.2 bootstrap can create a fresh MVP ID and
-set it as current while retaining M3.6 and its aggregate status. On
-updated, clean `main`, use the installed stable AIDO runner outside this
-checkout, verify its import paths, then run `aido validate` and unprobed
-`aido status`. Before the first `aido run`, `m4` should appear as configured
-and not yet created.
-Review DEV A, distinct DEV B, mandatory SHA-bound QA and the governed Git
-merge for each WorkItem in dependency order. Keep the global worker
-registry and its existing local-first policy and cloud fallback.
+M4 is approved. WI-M4-01 and WI-M4-02 completed with independent review,
+SHA-bound QA and governed merge on `3f62412` and `4eb88f6` respectively.
+WI-M4-03 failed and awaits governed recovery. [PR #24](https://github.com/yannickameur/aido-code/pull/24)
+contains the completed deliveries and Python 3.14 CI.
 
-The interruption defect found during the M3.3 real acceptance (a surviving
-`ralph` kept working and committing after Ctrl+C) is fixed in
-`ai-dev-orchestrator` `bd176c3`: the engine now terminates the whole worker
-session and returns only once no worker process is left.
+Python 3.14 is the sole interpreter for current tests and CI. The published
+M4 criteria below retain the historical baseline used by persisted state.
+Follow [issue #23](https://github.com/yannickameur/aido-code/issues/23) for
+recovery and the release gate.
 
 ## Current milestone
 

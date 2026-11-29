@@ -43,22 +43,23 @@ def test_input_docked_and_scroll_reaches_earlier_messages(tmp_path):
         async with app.run_test(size=(80, 20)) as pilot:
             for i in range(60):
                 app.add_message("result", f"line {i}")
-            await pilot.pause()
             prompt = app.query_one("#prompt")
             log = app.query_one("#log")
+            # Mounting queues scroll_end, which defers scrolling to another refresh.
+            async with asyncio.timeout(5):
+                await log.wait_for_refresh()
+                await log.wait_for_refresh()
             assert prompt.region.bottom == 20 and prompt.region.height >= 1
             assert log.region.bottom <= prompt.region.y
             assert log.scroll_y >= log.max_scroll_y - 1  # followed new output
-            for _ in range(10):
-                await pilot.press("pageup")
+            await pilot.press("pageup")
             await pilot.pause()
             assert log.scroll_y < log.max_scroll_y
             at = log.scroll_y
             app.add_message("result", "late")  # not at bottom: no auto-follow
             await pilot.pause()
             assert log.scroll_y == at
-            for _ in range(30):
-                await pilot.press("pageup")
+            await pilot.press("pageup", "pageup", "pageup", "pageup", "pageup")
             await pilot.pause()
             assert log.scroll_y == 0
             await pilot.press("ctrl+o")
