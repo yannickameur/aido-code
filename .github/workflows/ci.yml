@@ -20,8 +20,8 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version-file: .python-version
-      - name: Install released engine dependency
-        run: pip install https://github.com/yannickameur/ai-dev-orchestrator/releases/download/v0.2.2/ai_dev_orchestrator-0.2.2-py3-none-any.whl
+      - name: Install verified engine commit
+        run: pip install https://github.com/yannickameur/ai-dev-orchestrator/archive/d7092c47670adc745f1045e42285174ae667d082.tar.gz
       - name: Install AIDO Code and test dependencies
         run: pip install -e ".[test]"
       - name: Configure Git identity for disposable test repos

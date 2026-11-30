@@ -26,6 +26,7 @@ from orchestrator.engine import (
     QuotaWindowSnapshot,
     ResetCreditSnapshot,
     RunResult,
+    WorkItemStatus,
     WorkerSnapshot,
 )
 from orchestrator.project_config import ProjectConfig
@@ -42,6 +43,7 @@ __all__ = [
     "QuotaWindowSnapshot",
     "ResetCreditSnapshot",
     "RunResult",
+    "WorkItemStatus",
     "WorkerSnapshot",
 ]
 

@@ -200,7 +200,10 @@ def format_status(milestone: CurrentMilestone, snapshot: ProjectStatusSnapshot) 
     return "\n".join(lines)
 
 
-def format_run(result: RunResult, *, include_events: bool = True, lang: str = "en") -> str:
+def format_run(
+    result: RunResult, *, include_events: bool = True,
+    include_diagnostics: bool = True, lang: str = "en",
+) -> str:
     """``include_events=False`` omits the ``events:`` section, for callers
     that already streamed those events live."""
     def metric_label(name: str) -> str:
@@ -237,12 +240,12 @@ def format_run(result: RunResult, *, include_events: bool = True, lang: str = "e
                 f"work_item={sanitize_for_terminal(event.work_item_id)}"
             )
 
-    from aido_code.live_run import format_diagnostics
+    if include_diagnostics:
+        from aido_code.live_run import format_diagnostics
 
-    diagnostics = format_diagnostics(getattr(result, "diagnostics", ()), lang=lang)
-    if diagnostics:
-        lines.append("")
-        lines.append(diagnostics)
+        diagnostics = format_diagnostics(getattr(result, "diagnostics", ()), lang=lang)
+        if diagnostics:
+            lines.extend(("", diagnostics))
 
     return "\n".join(lines)
 

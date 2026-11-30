@@ -26,6 +26,7 @@ import os
 import subprocess
 import sys
 from contextlib import nullcontext
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from textwrap import dedent
 from threading import Event
@@ -33,14 +34,18 @@ from types import SimpleNamespace
 
 import pytest
 
-from orchestrator.engine import RunResult, WorkItemSnapshot
+from orchestrator.engine import RunResult, WaitSnapshot, WorkItemSnapshot
+from orchestrator.git_governance import GitGovernanceService
+from orchestrator.providers.contracts import QuotaWindow, UnavailabilityReason
 
 from aido_code import __main__ as entrypoint
 from aido_code.engine_client import EngineClient
-from tests.conftest import REGISTRY_TWO_WORKERS, FakeAdapter, ScriptedRalphRunner, commit_action, init_git_repo
+from tests.conftest import (
+    REGISTRY_TWO_WORKERS, FakeAdapter, ScriptedRalphRunner, UnavailableAdapter, commit_action, init_git_repo,
+)
 
 
-def _roadmap_text(*, status: str) -> str:
+def _roadmap_text(*, status: str, qa_code: str) -> str:
     return dedent(
         f"""
         # ROADMAP — RoadmapLab
@@ -74,12 +79,12 @@ def _roadmap_text(*, status: str) -> str:
         Kind: unit_test
         Required: true
         Timeout: 300
-        Argv: ["{sys.executable}", "-c", "pass"]
+        Argv: ["{sys.executable}", "-c", "{qa_code}"]
         """
     ).lstrip()
 
 
-def _make_project(tmp_path: Path, *, status: str) -> Path:
+def _make_project(tmp_path: Path, *, status: str, qa_code: str = "pass") -> Path:
     """Lays out a full AIDO project (``aido.yaml`` + ``ROADMAP.md``, a
     real Git repo) directly under ``tmp_path`` — returns the project
     directory (the ``aido-code run`` CLI reads ``./aido.yaml`` from the
@@ -87,7 +92,7 @@ def _make_project(tmp_path: Path, *, status: str) -> Path:
     project_dir = tmp_path / "roadmaplab"
     project_dir.mkdir()
     (project_dir / "resources").mkdir()
-    (project_dir / "ROADMAP.md").write_text(_roadmap_text(status=status))
+    (project_dir / "ROADMAP.md").write_text(_roadmap_text(status=status, qa_code=qa_code))
     (project_dir / "aido.yaml").write_text(
         dedent(
             """
@@ -190,7 +195,12 @@ class TestApprovedRunReachesEngine:
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str],
         args: list[str], interrupt_first: bool,
     ) -> None:
-        target = _make_project(tmp_path, status="APPROVED")
+        qa_sha = tmp_path / "qa-sha"
+        target = _make_project(
+            tmp_path, status="APPROVED",
+            qa_code=f"import pathlib, subprocess; pathlib.Path({str(qa_sha)!r}).write_bytes("
+                    "subprocess.check_output(['git', 'rev-parse', 'HEAD']))",
+        )
         _set_worker_registry_override(tmp_path, monkeypatch)
         _pin_fake_home(tmp_path, monkeypatch)
         monkeypatch.chdir(target)
@@ -206,6 +216,7 @@ class TestApprovedRunReachesEngine:
         original_run = EngineClient.run
         opened = []
         runs = []
+        events = []
         interrupt = Event()
 
         async def interrupting_runner(args, cwd, timeout):
@@ -224,11 +235,16 @@ class TestApprovedRunReachesEngine:
                 subprocess_runner=interrupting_runner if first else runner,
             )
 
-        def count_run(client, **kwargs):
+        def count_run(client, *, on_event):
             runs.append(client)
+
+            def record_event(event):
+                events.append(event)
+                on_event(event)
+
             if interrupt_first and len(runs) == 1:
-                return original_run(client, interrupt=interrupt, **kwargs)
-            return original_run(client, **kwargs)
+                return original_run(client, interrupt=interrupt, on_event=record_event)
+            return original_run(client, on_event=record_event)
 
         monkeypatch.setattr(entrypoint.EngineClient, "from_config", _fake_from_config)
         monkeypatch.setattr(entrypoint.EngineClient, "run", count_run)
@@ -237,7 +253,9 @@ class TestApprovedRunReachesEngine:
             assert entrypoint.main(args) == 130
             out, err = capsys.readouterr()
             assert not out
+            assert "[dev_a.started]" in err
             assert "[run.interrupted]" in err
+            assert "Interrupted." in err
             assert len(opened) == len(runs) == 1
 
         exit_code = entrypoint.main(args)
@@ -252,6 +270,12 @@ class TestApprovedRunReachesEngine:
         assert len(runner.calls) == 2
         expected_runs = 2 if interrupt_first else 1
         assert len(opened) == len(runs) == expected_runs
+        completed = {event.kind: event for event in events}
+        assert completed["dev_a.completed"].worker_id != completed["dev_b.completed"].worker_id
+        main_sha = subprocess.check_output(["git", "rev-parse", "main"], text=True).strip()
+        assert qa_sha.read_text().strip() == completed["dev_b.completed"].commit_sha == main_sha
+        assert completed["git.merge_completed"].commit_sha == main_sha
+        assert "qa.pass" in completed
 
         assert entrypoint.main(args) == 0
         resumed = capsys.readouterr().out
@@ -351,3 +375,133 @@ def test_prompt_status_matches_explicit_status_in_current_directory(tmp_path, mo
     assert capsys.readouterr() == explicit
     assert entrypoint.main(["-p", "L’état du projet ?"]) == 0
     assert capsys.readouterr() == explicit
+
+
+@pytest.mark.parametrize(("statuses", "code", "reason"), [
+    (("completed", "completed"), 0, ""),
+    ((), 1, "no WorkItems"),
+    (("failed",), 1, "wi-0=failed"),
+    (("waiting", "failed"), 1, "wi-1=failed"),
+    (("waiting", "blocked"), 1, "wi-1=blocked"),
+    (("waiting", "future\x1bstatus"), 1, r"wi-1=future\x1bstatus"),
+    (("recovery_required",), 1, "wi-0=recovery_required"),
+    (("waiting", "ready"), 3, "Run waiting: wi-0=waiting"),
+])
+def test_prompt_run_uses_final_work_item_states(tmp_path, monkeypatch, capsys, statuses, code, reason):
+    target = _make_project(tmp_path, status="APPROVED")
+    _set_worker_registry_override(tmp_path, monkeypatch)
+    monkeypatch.chdir(target)
+    wait = WaitSnapshot("historical", "development", "2026-01-01T00:00:00Z", ("anthropic",))
+    items = tuple(WorkItemSnapshot(f"wi-{i}", state, None, wait=wait) for i, state in enumerate(statuses))
+    result = RunResult(0, True, False, items)
+    monkeypatch.setattr(
+        EngineClient, "from_config", lambda *a, **k: nullcontext(SimpleNamespace(run=lambda **kw: result)),
+    )
+
+    assert entrypoint.main(["-p", "continue the project"]) == code
+    out, err = capsys.readouterr()
+    assert "cycles_run: 0" in out
+    if reason:
+        assert reason in err
+    else:
+        assert err == ""
+    assert "\x1b" not in out + err
+
+
+def test_prompt_waits_and_status_read_still_succeeds(tmp_path, monkeypatch, capsys):
+    target = _make_project(tmp_path, status="APPROVED")
+    _set_worker_registry_override(tmp_path, monkeypatch)
+    _pin_fake_home(tmp_path, monkeypatch)
+    monkeypatch.chdir(target)
+    now = datetime.now(timezone.utc)
+    quota = QuotaWindow("five_hour", "fixture", now, utilization=1.0, reset_at=now + timedelta(hours=1))
+    provider = UnavailableAdapter(UnavailabilityReason.QUOTA_EXHAUSTED, quota_windows=(quota,))
+    runner = ScriptedRalphRunner([])
+    original_from_config = EngineClient.from_config
+
+    def offline_client(config, *, worker_registry, **kwargs):
+        return original_from_config(
+            config, worker_registry=worker_registry, provider_adapters={"anthropic": provider},
+            subprocess_runner=runner,
+        )
+
+    monkeypatch.setattr(EngineClient, "from_config", offline_client)
+    assert entrypoint.main(["-p", "continue the project"]) == 3
+    out, err = capsys.readouterr()
+    assert "wi-1: waiting" in out
+    assert "Run waiting: wi-1=waiting" in err
+    assert not runner.calls
+    probes = provider.calls
+
+    monkeypatch.setattr(EngineClient, "probe_workers", lambda *a: pytest.fail("provider probe"))
+    assert entrypoint.main(["-p", "status"]) == 0
+    out, err = capsys.readouterr()
+    assert "wi-1: waiting" in out
+    assert err == ""
+    assert provider.calls == probes
+
+
+@pytest.mark.parametrize(("failure", "args", "expected"), [
+    ("worker", ["-p", "continue the project"], 1),
+    ("worker", ["run"], 0),
+    ("qa", ["-p", "continue the project"], 1),
+    ("git", ["-p", "continue the project"], 1),
+])
+def test_failed_gate_keeps_changes_off_main(tmp_path, monkeypatch, capsys, failure, args, expected):
+    target = _make_project(tmp_path, status="APPROVED", qa_code="raise SystemExit(1)" if failure == "qa" else "pass")
+    _set_worker_registry_override(tmp_path, monkeypatch)
+    _pin_fake_home(tmp_path, monkeypatch)
+    monkeypatch.chdir(target)
+    base_sha = subprocess.check_output(["git", "rev-parse", "main"], text=True).strip()
+
+    original_merge = GitGovernanceService.merge
+
+    def merge_after_base_advances(service, work_item_id, *, repository_path, **kwargs):
+        new_base = subprocess.check_output([
+            "git", "-c", "user.name=E2E", "-c", "user.email=e2e@example.invalid", "commit-tree",
+            "main^{tree}", "-p", base_sha, "-m", "Concurrent base update",
+        ], cwd=repository_path, text=True).strip()
+        subprocess.run([
+            "git", "update-ref", "refs/heads/main", new_base, base_sha,
+        ], cwd=repository_path, check=True)
+        return original_merge(service, work_item_id, repository_path=repository_path, **kwargs)
+
+    if failure == "git":
+        monkeypatch.setattr(GitGovernanceService, "merge", merge_after_base_advances)
+
+    steps = [{"topic": "work.failed", "exit_code": 1, "stderr": b"Fixture worker error\x1b[2J"}]
+    if failure != "worker":
+        steps = [
+            {"topic": "work.completed", "mutate": commit_action("feature.py", "x = 1\n", "DEV A")},
+            {"topic": "work.completed"},
+        ]
+    runner = ScriptedRalphRunner(steps)
+    original_from_config = EngineClient.from_config
+    original_run = EngineClient.run
+    monkeypatch.setattr(
+        EngineClient, "from_config", lambda config, **kwargs: original_from_config(
+            config, **kwargs, provider_adapters={"anthropic": FakeAdapter()}, subprocess_runner=runner,
+        ),
+    )
+    monkeypatch.setattr(EngineClient, "run", lambda self, **kwargs: original_run(self, max_cycles=1, **kwargs))
+
+    assert entrypoint.main(args) == expected
+    out, err = capsys.readouterr()
+    assert "Traceback" not in err
+    assert "\x1b" not in out + err
+    assert "[git.merge_completed]" not in err
+    assert "feature.py" not in subprocess.check_output(["git", "ls-tree", "--name-only", "main"], text=True)
+    if failure == "worker":
+        assert "wi-1: failed" in out
+        diagnostics, other_stream = (out, err) if args == ["run"] else (err, out)
+        assert "failed in dev_a" in diagnostics
+        assert "failed in dev_a" not in other_stream
+        assert "business_verdict=failed" in diagnostics
+    elif failure == "qa":
+        assert "[qa.fail]" in err
+        assert "cycle limit reached" in err
+        assert "wi-1: needs_rework" in out
+    else:
+        assert "[qa.pass]" in err
+        assert "delivery blocked by git governance" in err
+        assert out == ""
