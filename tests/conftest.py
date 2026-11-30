@@ -101,8 +101,9 @@ class UnavailableAdapter(ProviderAdapter):
     """Reports a specific, real ``UnavailabilityReason`` (e.g. quota
     exhaustion), never a fabricated state."""
 
-    def __init__(self, reason: UnavailabilityReason) -> None:
+    def __init__(self, reason: UnavailabilityReason, *, quota_windows: tuple[QuotaWindow, ...] = ()) -> None:
         self._reason = reason
+        self._quota_windows = quota_windows
         self.calls = 0
 
     async def probe(self) -> ProviderState:
@@ -111,6 +112,7 @@ class UnavailableAdapter(ProviderAdapter):
             provider="anthropic",
             availability=ProviderAvailability(available=False, observed_at=UTC_T0, reason=self._reason),
             observed_at=UTC_T0,
+            quota_windows=self._quota_windows,
         )
 
 

@@ -87,6 +87,17 @@ def test_read_error_is_io_error(isolated, monkeypatch, capsys, error):
     assert "could not read request" in err
 
 
+def test_interrupt_during_request_read(isolated, monkeypatch, capsys):
+    class InterruptedInput(Input):
+        def read(self):
+            raise KeyboardInterrupt
+
+    monkeypatch.setattr(entrypoint.sys, "stdin", InterruptedInput())
+    assert entrypoint.main(["-p"]) == 130
+    assert isolated == []
+    assert capsys.readouterr() == ("", entrypoint.INTERRUPTED_NOTICE + "\n")
+
+
 @pytest.mark.parametrize("request_text", [
     "don't run the project",
     "ne continue pas le projet",
