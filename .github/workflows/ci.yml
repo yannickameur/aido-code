@@ -21,7 +21,7 @@ jobs:
         with:
           python-version-file: .python-version
       - name: Install verified engine commit
-        run: pip install https://github.com/yannickameur/ai-dev-orchestrator/archive/629e586ed72d15869f2026a308e69d96b6e25abe.tar.gz
+        run: pip install https://github.com/yannickameur/ai-dev-orchestrator/archive/d7092c47670adc745f1045e42285174ae667d082.tar.gz
       - name: Install AIDO Code and test dependencies
         run: pip install -e ".[test]"
       - name: Configure Git identity for disposable test repos

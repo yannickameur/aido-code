@@ -58,7 +58,7 @@ decision belongs to the engine.
 | Release v0.2.2 (`aido version` / `aido v`, `/version` / `/v`; engine v0.2.1) | `DONE` (2026-10-11) |
 | M3.6 — Two priority local Qwen workers (BMAX / Ollama / Ralph) | `DONE` (2026-11-02) — WI-M3.6-01/02 completed; 461 tests, real Qwen acceptance, CI and deployment PASS |
 | Release v0.2.3 (engine v0.2.2, BMAX deployment and tested rollback) | `DONE` (2026-11-02) |
-| M4 — Non-interactive mode | Governed acceptance PASS, release delivery pending |
+| M4 — Non-interactive mode | Governed acceptance PASS, release publication pending |
 | M5 — Structured output | `À VOTER` |
 | M6 — Doctor/diagnostics | `À VOTER` |
 | M9+ | `À VOTER`, only per real, demonstrated need |
@@ -156,9 +156,8 @@ create a new agent, launch a development cycle, or reorder M4-M6 now.
 
 ### Known constraints
 
-- Engine v0.2.2 and AIDO Code v0.2.3 are published as GitHub Releases
-  with wheel, sdist and verified checksums. AIDO Code requires
-  `ai-dev-orchestrator>=0.2.2,<0.3`. BMAX activation and actual rollback
+- The M3.6 pair (engine v0.2.2 and AIDO Code v0.2.3) is published as GitHub
+  Releases with wheel, sdist and verified checksums. BMAX activation and rollback
   are verified in [deployment evidence](docs/M36_ACCEPTANCE.json).
   PyPI publication remains a separate, undecided step.
 
