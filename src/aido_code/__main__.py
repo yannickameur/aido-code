@@ -8,7 +8,7 @@ from collections.abc import Iterator
 from contextlib import contextmanager, nullcontext
 from pathlib import Path
 
-from aido_code.engine_client import EngineClient, EngineError, RunResult
+from aido_code.engine_client import EngineClient, EngineError, RunResult, WorkItemStatus
 from aido_code.engine_plan import EnginePlanError, build_engine_plan
 from aido_code.intent import Intent, interpret
 from aido_code.project_command import load_project_command_context
@@ -17,7 +17,7 @@ from aido_code.project_manifest import ProjectManifestError
 from aido_code.project_resources import ProjectResourcesError
 from aido_code.roadmap import RoadmapError
 from aido_code.i18n import LanguageError, reset_interactive_lang, resolve_lang, set_interactive_lang, t
-from aido_code.live_run import INTERRUPTED_NOTICE, LiveRunRenderer, run_interruptibly
+from aido_code.live_run import INTERRUPTED_NOTICE, LiveRunRenderer, format_diagnostics, run_interruptibly
 from aido_code.repl import build_status_output, format_run, run, sanitize_for_terminal
 from aido_code.session import SessionError, SessionStore
 from aido_code.session_commands import pick_session, resume_selected
@@ -41,6 +41,34 @@ def _isolated_stdin() -> Iterator[None]:
         os.close(original)
 
 
+def _report_prompt_run(result: RunResult, *, lang: str) -> int:
+    print(format_run(result, include_events=False, include_diagnostics=False, lang=lang))
+    diagnostics = format_diagnostics(result.diagnostics, lang=lang)
+    if diagnostics:
+        print(diagnostics, file=sys.stderr)
+
+    statuses = {item.status for item in result.work_items}
+    if statuses == {WorkItemStatus.COMPLETED}:
+        return 0
+    if not statuses:
+        print("Error: run returned no WorkItems.", file=sys.stderr)
+        return 1
+
+    incomplete = ", ".join(
+        f"{sanitize_for_terminal(item.work_item_id)}={sanitize_for_terminal(item.status)}"
+        + (f" ({sanitize_for_terminal(item.blocked_reason)})" if item.blocked_reason else "")
+        for item in result.work_items if item.status != WorkItemStatus.COMPLETED
+    )
+    if (WorkItemStatus.WAITING in statuses and statuses <= set(WorkItemStatus)
+            and not statuses & {WorkItemStatus.FAILED, WorkItemStatus.BLOCKED}):
+        print(f"Run waiting: {incomplete}", file=sys.stderr)
+        return 3
+
+    limit = " (cycle limit reached)" if result.reached_max_cycles else ""
+    print(f"Error: run incomplete{limit}: {incomplete}", file=sys.stderr)
+    return 1
+
+
 def _project_command(command: str, *, prompt: bool = False, lang: str = "en") -> int:
     try:
         context = load_project_command_context("aido.yaml")
@@ -60,11 +88,12 @@ def _project_command(command: str, *, prompt: bool = False, lang: str = "en") ->
             if result is None:
                 print(INTERRUPTED_NOTICE, file=sys.stderr)
                 return 130
-            print(format_run(result, include_events=False, lang=lang))
-        return 0
+            if not prompt:
+                print(format_run(result, include_events=False, lang=lang))
+        return _report_prompt_run(result, lang=lang) if prompt else 0
     except (ProjectManifestError, RoadmapError, ProjectResourcesError,
             WorkerRegistryError, EnginePlanError, EngineError, OSError, ValueError) as exc:
-        print(f"Error: {exc}", file=sys.stderr)
+        print(f"Error: {sanitize_for_terminal(exc) if prompt else exc}", file=sys.stderr)
         return 1
 
 
@@ -74,7 +103,7 @@ def _status_command(*, probe: bool) -> int:
         return 0
     except (ProjectManifestError, RoadmapError, ProjectResourcesError,
             WorkerRegistryError, EnginePlanError, EngineError, OSError, ValueError) as exc:
-        print(f"Error: {exc}", file=sys.stderr)
+        print(f"Error: {sanitize_for_terminal(exc)}", file=sys.stderr)
         return 1
 
 
@@ -167,7 +196,7 @@ def main(argv: list[str] | None = None) -> int:
                 print(INTERRUPTED_NOTICE, file=sys.stderr)
                 return 130
             except (OSError, UnicodeError, ValueError) as exc:
-                print(f"Error: could not read request: {exc}", file=sys.stderr)
+                print(f"Error: could not read request: {sanitize_for_terminal(exc)}", file=sys.stderr)
                 return 1
         request = request.strip()
         if not request or len(request.splitlines()) != 1:
@@ -241,7 +270,7 @@ def main(argv: list[str] | None = None) -> int:
         print(
             "Error: unrecognized argument(s): "
             f"{' '.join(argv)}. {prog} only accepts "
-            "'init <parent-path> <project-name>', 'validate', 'run', 'status [--probe]', "
+            "'-p [request]', 'init <parent-path> <project-name>', 'validate', 'run', 'status [--probe]', "
             "'resume', 'version', 'v', or '--continue'; "
             "run it with none to start the REPL.",
             file=sys.stderr,

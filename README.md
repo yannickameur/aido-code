@@ -56,7 +56,8 @@ For rollback, keep the previous v0.2.2 AIDO environment and restore its
 launcher and compatible global worker registry together; do not downgrade
 packages in the new environment. See [BMAX deployment and rollback](docs/BMAX_DEPLOYMENT.md).
 
-AIDO Code requires `ai-dev-orchestrator>=0.2.2,<0.3`. No sibling checkout
+This checkout targets AIDO Code v0.2.4 and requires
+`ai-dev-orchestrator>=0.2.3,<0.3`. No sibling checkout
 and no manual worker configuration are needed: AIDO Code resolves its own
 global worker pool (see "Workers" below). For development, clone this
 repository and install it editable next to an engine checkout

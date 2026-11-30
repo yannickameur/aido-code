@@ -58,7 +58,7 @@ decision belongs to the engine.
 | Release v0.2.2 (`aido version` / `aido v`, `/version` / `/v`; engine v0.2.1) | `DONE` (2026-10-11) |
 | M3.6 — Two priority local Qwen workers (BMAX / Ollama / Ralph) | `DONE` (2026-11-02) — WI-M3.6-01/02 completed; 461 tests, real Qwen acceptance, CI and deployment PASS |
 | Release v0.2.3 (engine v0.2.2, BMAX deployment and tested rollback) | `DONE` (2026-11-02) |
-| M4 — Non-interactive mode | `APPROVED` |
+| M4 — Non-interactive mode | Governed acceptance PASS, release delivery pending |
 | M5 — Structured output | `À VOTER` |
 | M6 — Doctor/diagnostics | `À VOTER` |
 | M9+ | `À VOTER`, only per real, demonstrated need |
@@ -168,15 +168,20 @@ M3.6 is shipped with two local workers, cloud fallback and an exercised
 rollback. See the [deployment evidence](docs/BMAX_DEPLOYMENT.md) and the
 [archived milestone](#archived-milestone-m36).
 
-M4 is approved. WI-M4-01 and WI-M4-02 completed with independent review,
-SHA-bound QA and governed merge on `3f62412` and `4eb88f6` respectively.
-WI-M4-03 failed and awaits governed recovery. [PR #24](https://github.com/yannickameur/aido-code/pull/24)
-contains the completed deliveries and Python 3.14 CI.
+All three M4 WorkItems completed with independent review, SHA-bound QA,
+and governed merges. WI-M4-01 used `3f62412`, WI-M4-02 used `4eb88f6`,
+and WI-M4-03 used `ca4f8e1`. With Ralph 2.12.0 and Python 3.14.4, DEV A
+`victor` and DEV B `oscar` each emitted a verified Ralph business verdict
+for WI-M4-03. QA-M4-01 passed on the reviewed SHA. The engine reported
+`integration_pending` after QA and recorded the same SHA as merged before
+reporting `completed`. A real `aido -p "continue le projet"` returned `0`
+after delivery. The tracked M4 contract below remains compatible with
+its persisted state.
 
 Python 3.14 is the sole interpreter for current tests and CI. The published
 M4 criteria below retain the historical baseline used by persisted state.
 Follow [issue #23](https://github.com/yannickameur/aido-code/issues/23) for
-recovery and the release gate.
+the release gate.
 
 ## Current milestone
 
