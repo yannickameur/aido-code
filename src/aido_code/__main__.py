@@ -2,27 +2,74 @@
 
 from __future__ import annotations
 
-import sys
 import os
+import sys
+from collections.abc import Iterator
+from contextlib import contextmanager, nullcontext
 from pathlib import Path
 
-from aido_code.engine_client import EngineClient, EngineError
+from aido_code.engine_client import EngineClient, EngineError, RunResult, WorkItemStatus
 from aido_code.engine_plan import EnginePlanError, build_engine_plan
+from aido_code.intent import Intent, interpret
 from aido_code.project_command import load_project_command_context
 from aido_code.project_init import run_init
 from aido_code.project_manifest import ProjectManifestError
 from aido_code.project_resources import ProjectResourcesError
 from aido_code.roadmap import RoadmapError
 from aido_code.i18n import LanguageError, reset_interactive_lang, resolve_lang, set_interactive_lang, t
-from aido_code.live_run import INTERRUPTED_NOTICE, LiveRunRenderer, run_interruptibly
-from aido_code.repl import build_status_output, format_run, run
+from aido_code.live_run import INTERRUPTED_NOTICE, LiveRunRenderer, format_diagnostics, run_interruptibly
+from aido_code.repl import build_status_output, format_run, run, sanitize_for_terminal
 from aido_code.session import SessionError, SessionStore
 from aido_code.session_commands import pick_session, resume_selected
 from aido_code.version_info import format_versions
 from orchestrator.worker_registry import WorkerRegistryError
 
 
-def _project_command(command: str) -> int:
+@contextmanager
+def _isolated_stdin() -> Iterator[None]:
+    """Give engine children EOF on fd 0 and restore the caller's descriptor."""
+    inheritable = os.get_inheritable(0)
+    original = os.dup(0)
+    try:
+        with open(os.devnull, "rb") as empty:
+            try:
+                os.dup2(empty.fileno(), 0)
+                yield
+            finally:
+                os.dup2(original, 0, inheritable=inheritable)
+    finally:
+        os.close(original)
+
+
+def _report_prompt_run(result: RunResult, *, lang: str) -> int:
+    print(format_run(result, include_events=False, include_diagnostics=False, lang=lang))
+    diagnostics = format_diagnostics(result.diagnostics, lang=lang)
+    if diagnostics:
+        print(diagnostics, file=sys.stderr)
+
+    statuses = {item.status for item in result.work_items}
+    if statuses == {WorkItemStatus.COMPLETED}:
+        return 0
+    if not statuses:
+        print("Error: run returned no WorkItems.", file=sys.stderr)
+        return 1
+
+    incomplete = ", ".join(
+        f"{sanitize_for_terminal(item.work_item_id)}={sanitize_for_terminal(item.status)}"
+        + (f" ({sanitize_for_terminal(item.blocked_reason)})" if item.blocked_reason else "")
+        for item in result.work_items if item.status != WorkItemStatus.COMPLETED
+    )
+    if (WorkItemStatus.WAITING in statuses and statuses <= set(WorkItemStatus)
+            and not statuses & {WorkItemStatus.FAILED, WorkItemStatus.BLOCKED}):
+        print(f"Run waiting: {incomplete}", file=sys.stderr)
+        return 3
+
+    limit = " (cycle limit reached)" if result.reached_max_cycles else ""
+    print(f"Error: run incomplete{limit}: {incomplete}", file=sys.stderr)
+    return 1
+
+
+def _project_command(command: str, *, prompt: bool = False, lang: str = "en") -> int:
     try:
         context = load_project_command_context("aido.yaml")
         if command == "validate":
@@ -34,16 +81,19 @@ def _project_command(command: str) -> int:
             print("Error: Current milestone is DRAFT. Not executable.", file=sys.stderr)
             return 1
         plan = build_engine_plan(context.manifest, context.roadmap, context.resources)
-        with EngineClient.from_config(plan, worker_registry=context.worker_registry) as client:
-            result = run_interruptibly(client, LiveRunRenderer(sys.stdout))
+        stdin = _isolated_stdin() if prompt else nullcontext()
+        progress = sys.stderr if prompt else sys.stdout
+        with stdin, EngineClient.from_config(plan, worker_registry=context.worker_registry) as client:
+            result: RunResult | None = run_interruptibly(client, LiveRunRenderer(progress, lang=lang))
             if result is None:
                 print(INTERRUPTED_NOTICE, file=sys.stderr)
                 return 130
-            print(format_run(result, include_events=False))
-        return 0
+            if not prompt:
+                print(format_run(result, include_events=False, lang=lang))
+        return _report_prompt_run(result, lang=lang) if prompt else 0
     except (ProjectManifestError, RoadmapError, ProjectResourcesError,
             WorkerRegistryError, EnginePlanError, EngineError, OSError, ValueError) as exc:
-        print(f"Error: {exc}", file=sys.stderr)
+        print(f"Error: {sanitize_for_terminal(exc) if prompt else exc}", file=sys.stderr)
         return 1
 
 
@@ -53,7 +103,7 @@ def _status_command(*, probe: bool) -> int:
         return 0
     except (ProjectManifestError, RoadmapError, ProjectResourcesError,
             WorkerRegistryError, EnginePlanError, EngineError, OSError, ValueError) as exc:
-        print(f"Error: {exc}", file=sys.stderr)
+        print(f"Error: {sanitize_for_terminal(exc)}", file=sys.stderr)
         return 1
 
 
@@ -102,6 +152,16 @@ def _run_interactive(session, store, lang: str) -> None:
         reset_interactive_lang(token)
 
 
+def _prompt_command(request: str, lang: str) -> int:
+    intent = interpret(request, noninteractive=True).intent
+    if intent is Intent.STATUS:
+        return _status_command(probe=False)
+    if intent is Intent.RUN:
+        return _project_command("run", prompt=True, lang=lang)
+    print(f"Error: unsupported request: {sanitize_for_terminal(request)}", file=sys.stderr)
+    return 2
+
+
 def main(argv: list[str] | None = None) -> int:
     if argv is None:
         argv = sys.argv[1:]
@@ -113,12 +173,40 @@ def main(argv: list[str] | None = None) -> int:
         # An unqualified CLI invocation keeps its established English output.
         # Catalog lookup itself defaults to French; explicit CLI/environment
         # selection controls the interactive language.
-        interface = _interactive() and (not argv or argv[0] in ("resume", "--continue", "-c"))
+        interface = (not argv or argv[0] in ("resume", "--continue", "-c")) and _interactive()
         default = "fr" if interface else "en"
         lang = resolve_lang(lang_arg, {"AIDO_LANG": os.environ.get("AIDO_LANG", default)})
     except LanguageError as exc:
         print(f"Error: {exc}", file=sys.stderr)
         return 2
+
+    if argv and argv[0] == "-p":
+        if len(argv) > 2 or (len(argv) == 2 and argv[1].startswith("-")):
+            print(f"Error: usage: {prog} -p [request]", file=sys.stderr)
+            return 2
+        if len(argv) == 2:
+            request = argv[1]
+        else:
+            try:
+                if sys.stdin.isatty():
+                    print(f"Error: usage: {prog} -p [request]", file=sys.stderr)
+                    return 2
+                request = sys.stdin.read()
+            except KeyboardInterrupt:
+                print(INTERRUPTED_NOTICE, file=sys.stderr)
+                return 130
+            except (OSError, UnicodeError, ValueError) as exc:
+                print(f"Error: could not read request: {sanitize_for_terminal(exc)}", file=sys.stderr)
+                return 1
+        request = request.strip()
+        if not request or len(request.splitlines()) != 1:
+            print(f"Error: usage: {prog} -p [request]", file=sys.stderr)
+            return 2
+        try:
+            return _prompt_command(request, lang)
+        except KeyboardInterrupt:
+            print(INTERRUPTED_NOTICE, file=sys.stderr)
+            return 130
 
     if argv and argv[0] in ("version", "v"):
         if len(argv) != 1:
@@ -182,7 +270,7 @@ def main(argv: list[str] | None = None) -> int:
         print(
             "Error: unrecognized argument(s): "
             f"{' '.join(argv)}. {prog} only accepts "
-            "'init <parent-path> <project-name>', 'validate', 'run', 'status [--probe]', "
+            "'-p [request]', 'init <parent-path> <project-name>', 'validate', 'run', 'status [--probe]', "
             "'resume', 'version', 'v', or '--continue'; "
             "run it with none to start the REPL.",
             file=sys.stderr,

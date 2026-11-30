@@ -185,6 +185,48 @@ loading path (`load_project_command_context`/`build_engine_plan`/
 unrecognized flag fails cleanly (`Error: ...`/usage message on stderr,
 non-zero exit), never a traceback.
 
+## M4 — One-shot requests
+
+```sh
+aido -p "status"
+aido -p "continue le projet"
+printf '%s\n' "status" | aido -p
+```
+
+`aido-code` and `python -m aido_code` accept the same arguments. Pass one
+nonempty request line as an argument or through non-terminal stdin, where
+it is read to EOF. An explicit argument leaves stdin unread. A governed run
+gives engine children EOF on stdin and restores the caller's descriptor
+afterward. Requests use the modern `aido.yaml` in the current directory,
+accept the global `--lang` option, and run without prompting or opening a
+session.
+
+`status` and `l’état du projet` use the same unprobed, read-only report as
+`aido status`, including `NOT_INITIALIZED` when appropriate. Run requests
+such as `continue the project` and `reprendre le projet` use the existing
+milestone approval gate and governed engine. Run another request to resume
+through the engine's normal recovery path.
+
+Stdout carries the status report or final run summary with WorkItem states.
+Stderr carries flushed live progress, diagnostics, errors, and interruption
+notices. Ctrl+C preserves progress already written and omits the final
+summary. Explicit `aido run` keeps its existing exit behavior and live stdout.
+
+| Exit | Meaning |
+| --- | --- |
+| `0` | Status report produced, or every WorkItem in a nonempty final run snapshot is `completed`, including an already-completed run. |
+| `1` | Project, configuration, I/O, or engine error, an empty run snapshot, an unknown state, a `failed` or `blocked` WorkItem, or another incomplete result such as cycle exhaustion. |
+| `2` | Invalid usage or an unknown, ambiguous, or unsupported request. |
+| `3` | At least one final WorkItem is `waiting` and all final states are known, with none `failed` or `blocked`. |
+| `130` | Interrupted by Ctrl+C. An active run completes engine cleanup before returning. |
+
+A status read can succeed while reporting waiting or failed WorkItems. Run
+exit codes use the final WorkItem states. Historical waits, intermediate
+diagnostics, and aggregate milestone status do not determine the outcome.
+Engine v0.2.3 keeps required delivery in `integration_pending` until Git
+records the merge. A refusal such as a diverged base is an engine error
+and returns exit code `1`.
+
 ## M3 / M3.1 — Conversational piloting and live execution
 
 M3 ended `PARTIAL` after its governed run on 2026-10-06. Its
@@ -248,14 +290,6 @@ the terminal mode or read keystrokes. The terminal state is restored on
 every exit. Closing the terminal window (SIGHUP) or SIGTERM during a run
 requests the engine interruption and waits for it before exiting.
 
-## M4 — Non-interactive mode
-
-```
-aido-code -p "status"
-aido-code -p "continue le projet"
-echo "status" | aido-code -p
-```
-
 ## M5 — Structured output
 
 ```
@@ -295,20 +329,6 @@ internal-only. See `ROADMAP.md`, M8, for the full record.
 parity: `aido init` is entirely this project's own logic
 (`aido_code.project_init`), never a call into the engine. This project
 still never imports private helpers from `orchestrator.cli`.
-
-### Future command syntax (not yet built — M2/M3/M4/M6, binary name already `aido`)
-
-The binary name itself is no longer a gate for any of these — only the
-commands themselves remain unbuilt:
-
-```
-aido resume
-aido resume <session-id>
-aido --continue
-aido -c
-aido -p "status"
-aido doctor
-```
 
 ## M9+
 

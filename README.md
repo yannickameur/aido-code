@@ -23,26 +23,8 @@ is the engine: it picks workers, runs DEV A, DEV B review, QA, and the
 merge. AIDO Code never makes any of those decisions itself; see
 [`ARCHITECTURE.md`](ARCHITECTURE.md).
 
-## Current status
-
-| Milestone | Status |
-|---|---|
-| M1 — Minimal interactive shell | `DONE` |
-| M1.1 — CLI conventions, standalone install | `DONE` |
-| M1.2 — Rich provider quota status | `DONE` |
-| M1.3 — Audit hardening | `DONE` |
-| M1.4 — Autonomous AIDO project contract | `DONE` |
-| M8 — `aido` command cutover | `DONE` |
-| M2, M2.1, M2.2, M2.3 | `DONE` |
-| M3 — Conversational piloting and live execution | `PARTIAL` — deterministic intent router delivered; live frontend WorkItems failed/blocked in the governed run |
-| M3.1 — Live operational UX and conversational completion | `DONE` (governed acceptance 2026-10-10) |
-| M3.2 — Conversational terminal interface (Textual, French by default) | `DONE` |
-| M3.3 — Simplified display with on-demand details | `DONE` |
-| M3.4 — AI plan quotas and execution time per provider | `DONE` |
-| M4+ | Future |
-
-Milestone detail, open work and acceptance criteria:
-[`ROADMAP.md`](ROADMAP.md). Past governed runs are in Git history.
+See the [roadmap](ROADMAP.md) for current work, acceptance criteria and
+governed delivery records.
 
 In an interactive terminal, `aido` opens a Textual interface, in French by
 default (`--lang en` or `AIDO_LANG=en` for English): the input stays at the
@@ -56,41 +38,14 @@ After each run a table shows the AI execution time per provider for the
 current milestone. Scripts and non-interactive input keep the classic
 line interface and output.
 
-### Product model (M1.4)
-
-**AIDO is the user product; `ai-dev-orchestrator` is its internal
-engine.** A project AIDO governs never references a worker, a provider,
-a model, or a `workers.yaml` path — it declares a project identity, a
-`ROADMAP.md` (the executable source of truth, parsed deterministically),
-a `resources/` directory, and a first instruction. AIDO resolves its own
-global worker pool separately. Full contract:
-[`docs/PROJECT_CONTRACT.md`](docs/PROJECT_CONTRACT.md).
-
-## What AIDO Code is
-
-Not a single agent, and not itself an orchestrator: a thin, stateful
-client over AI Dev Orchestrator's multi-worker, multi-provider engine
-(DEV A, then DEV B corrective review, then deterministic QA, then a
-governed Git merge). AIDO Code talks to exactly one public API,
-`orchestrator.engine.OrchestratorEngine`; see
-[`docs/ENGINE_CONTRACT.md`](docs/ENGINE_CONTRACT.md) for the exact
-contract this project is built against.
-
-## Why this project exists
-
-AI Dev Orchestrator originally shipped its own CLI (`aido
-init/validate/run/status`) directly. P13 of that project's own
-`ROADMAP.md` split the two concerns for good: the orchestrator stays a
-reusable, headless engine, and the interactive terminal experience
-becomes its own product, here.
-
 ## Quick start
 
 AIDO Code and its engine are published as GitHub Releases, not on PyPI.
-Install the released v0.2.3 frontend and v0.2.2 engine in a fresh environment:
+Python 3.14 is the supported interpreter for this checkout. To install the
+released v0.2.3 frontend and v0.2.2 engine in a fresh environment:
 
 ```bash
-python3 -m venv .venv
+python3.14 -m venv .venv
 . .venv/bin/activate
 pip install \
   https://github.com/yannickameur/ai-dev-orchestrator/releases/download/v0.2.2/ai_dev_orchestrator-0.2.2-py3-none-any.whl \
@@ -101,7 +56,8 @@ For rollback, keep the previous v0.2.2 AIDO environment and restore its
 launcher and compatible global worker registry together; do not downgrade
 packages in the new environment. See [BMAX deployment and rollback](docs/BMAX_DEPLOYMENT.md).
 
-AIDO Code requires `ai-dev-orchestrator>=0.2.2,<0.3`. No sibling checkout
+This checkout targets AIDO Code v0.2.4 and requires
+`ai-dev-orchestrator>=0.2.3,<0.3`. No sibling checkout
 and no manual worker configuration are needed: AIDO Code resolves its own
 global worker pool (see "Workers" below). For development, clone this
 repository and install it editable next to an engine checkout
@@ -170,8 +126,8 @@ CLI level (outside the REPL), rendering exactly the same output as
 `/run` starts or resumes *project* execution, the engine's own WorkItem
 flow — refused cleanly, before any provider call, while the current
 milestone is still `DRAFT`. That is a different thing from session
-resume (M2, not built yet), which restores AIDO Code's own minimal
-frontend state; see [`ROADMAP.md`](ROADMAP.md), M2. Full
+resume, which restores AIDO Code's own frontend state with `aido resume`
+or `aido --continue`. Full
 manifest/`ROADMAP.md` contract:
 [`docs/PROJECT_CONTRACT.md`](docs/PROJECT_CONTRACT.md).
 
@@ -211,25 +167,8 @@ so far.
 
 ### BMAX local Qwen opt-in
 
-On BMAX, copy [`examples/bmax-workers.yaml`](examples/bmax-workers.yaml) to
-`$XDG_CONFIG_HOME/aido/workers.yaml`, or to `~/.config/aido/workers.yaml`
-when `XDG_CONFIG_HOME` is unset. The example keeps the eight cloud workers
-and enables `qwen_developer` and `qwen_reviewer`, both using Ollama's
-`qwen3.5:9b` through the Codex backend. Its global
-`selection.preferred_provider: ollama` makes eligible local workers first
-for both development roles; the engine still enforces distinct worker IDs
-and falls back to available cloud workers when local workers are unavailable
-or ineligible. The packaged default above has no Ollama workers or local
-preference, so other installations retain their current routing.
-
-Set `CODEX_OSS_BASE_URL` in the AIDO/Ralph environment to the reachable
-Ollama `/v1` endpoint (for example `http://127.0.0.1:11434/v1` after
-checking that address on BMAX), and confirm `qwen3.5:9b` appears in
-Ollama's model list. Run `aido validate` in a project, then inspect
-`/workers` and `/status --probe`. No Ollama address or worker setting
-belongs in project `aido.yaml`. To restore the packaged behavior, remove
-the global override; to keep custom cloud settings, remove the two Qwen
-entries and `selection.preferred_provider` from the override.
+For the global registry, dedicated Ollama endpoint and rollback procedure,
+use the [BMAX deployment guide](docs/BMAX_DEPLOYMENT.md#local-configuration).
 
 ## Documentation
 
@@ -243,25 +182,8 @@ entries and `selection.preferred_provider` from the override.
 | [`CONTRIBUTING.md`](CONTRIBUTING.md) | how to work on this project |
 | [`CONTRIBUTORS.md`](CONTRIBUTORS.md) | who/what actually built it |
 
-## How this project gets built
-
-Not by a human or an assistant writing code directly into this
-repository. AI Dev Orchestrator governs its own development the same
-way it governed Morpion Web 3D: DEV A implements, DEV B reviews and
-corrects, deterministic QA decides PASS/FAIL, a governed merge lands
-the result. See [`CONTRIBUTING.md`](CONTRIBUTING.md).
-
 ## Contributors
 
 See [`CONTRIBUTORS.md`](CONTRIBUTORS.md) for who/what actually produced
 each governed commit (workers `Alice`/`Victor`, never a provider/vendor
 name) and the project's own maintainer.
-
-## Relationship to `ai-dev-orchestrator`
-
-A separate Git repository, separate product, separate release cycle.
-It depends on `ai-dev-orchestrator` as its engine, a normal Python
-dependency. A sibling checkout of `ai-dev-orchestrator` is only a
-developer convenience for working on both repositories at once (see
-[`CONTRIBUTING.md`](CONTRIBUTING.md)) — not something a user needs. AIDO
-Code never vendors or reimplements any orchestrator internals.

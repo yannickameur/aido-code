@@ -34,7 +34,9 @@ to manufacture a terminal milestone status.
 
 ## Local configuration
 
-Use the global [BMAX registry example](../examples/bmax-workers.yaml).
+Copy the [BMAX registry example](../examples/bmax-workers.yaml) to
+`$XDG_CONFIG_HOME/aido/workers.yaml`, or `~/.config/aido/workers.yaml`
+when `XDG_CONFIG_HOME` is unset.
 `qwen_developer` (priority 110) and `qwen_reviewer` (109) use `qwen3.5:9b`.
 `selection.preferred_provider: ollama` is explicit global opt-in. Capability,
 availability and distinct worker identity remain mandatory; cloud workers
@@ -57,7 +59,9 @@ OLLAMA_IGPU_ENABLE=1
 ```
 
 The launchers set `CODEX_OSS_BASE_URL` to this endpoint's `/v1` URL unless
-explicitly overridden. The shared HA-AI Ollama system service is unchanged.
+explicitly overridden. Check `/api/tags` on the chosen endpoint for
+`qwen3.5:9b`, then use `aido validate` and `aido status --probe` to verify
+the project and provider. The shared HA-AI Ollama system service is unchanged.
 The dedicated user service is `aido-ollama.service`; it starts with the user
 session. User lingering is not enabled by this deployment.
 
