@@ -388,7 +388,12 @@ def test_bmax_override_invalid_policy_fails_validation(
         load_worker_registry()
 
 
-def test_worker_probe_reports_inventory_as_provider_status() -> None:
+@pytest.mark.parametrize(("workers", "expected"), [
+    (None, "provider available"),
+    ((), "provider available; worker: no installed profile"),
+    (("ollama",), "provider available; worker: installed profile"),
+])
+def test_worker_probe_reports_inventory_as_provider_status(workers, expected) -> None:
     from types import SimpleNamespace
 
     from orchestrator.engine import WorkerSnapshot
@@ -402,5 +407,6 @@ def test_worker_probe_reports_inventory_as_provider_status() -> None:
     )
     provider = SimpleNamespace(
         provider="ollama", available=True, reason="available", installed_models=("other:latest",),
+        workers_with_installed_profiles=workers,
     )
-    assert "probe=provider available" in format_workers((worker,), {"ollama": provider})
+    assert f"probe={expected}" in format_workers((worker,), {"ollama": provider})
