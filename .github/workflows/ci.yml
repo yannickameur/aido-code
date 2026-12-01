@@ -20,8 +20,8 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version-file: .python-version
-      - name: Install Cycle 1 engine candidate
-        run: pip install https://github.com/yannickameur/ai-dev-orchestrator/archive/47a4fbe6f789c9ccde277f87493c60ec06b0efd8.tar.gz
+      - name: Install verified engine commit from main
+        run: pip install https://github.com/yannickameur/ai-dev-orchestrator/archive/73d23772de37fce8f5d0088c228000a57f9f4d89.tar.gz
       - name: Install AIDO Code and test dependencies
         run: pip install -e ".[test]"
       - name: Configure Git identity for disposable test repos

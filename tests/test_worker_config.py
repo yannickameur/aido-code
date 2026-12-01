@@ -390,8 +390,8 @@ def test_bmax_override_invalid_policy_fails_validation(
 
 @pytest.mark.parametrize(("workers", "expected"), [
     (None, "provider available"),
-    ((), "provider available; worker: no installed profile"),
-    (("ollama",), "provider available; worker: installed profile"),
+    ((), "provider available; worker: no eligible installed profile"),
+    (("ollama",), "provider available; worker: eligible installed profile"),
 ])
 def test_worker_probe_reports_inventory_as_provider_status(workers, expected) -> None:
     from types import SimpleNamespace
