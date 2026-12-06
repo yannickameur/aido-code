@@ -188,6 +188,49 @@ Status: APPROVED
 
 ### ID
 
+kiro-frontend
+
+### Objective
+
+Expose the Kiro worker through the existing AIDO Code frontend. See issue #30. The integrated engine contract from WI-KIRO-01 and WI-KIRO-02 is a prerequisite for launching this milestone.
+
+### Acceptance criteria
+
+- Use the existing engine client, registry, typed manifest and status/rendering paths. The engine selects workers and profiles, governs execution and determines quota and eligibility.
+- Preserve old configs, CLI/sysout protocols, and current behavior for projects that do not opt into Kiro.
+
+### WorkItems
+
+#### WI-KIRO-03 — Surface Kiro through the existing AIDO Code seams
+
+Dependencies: none
+Capabilities: development
+
+Acceptance criteria:
+
+- Use the same `kiro` identity and registry/profile schema from the integrated engine. Make Kiro available in the existing worker and plan interfaces and show selection, model, quota/credit availability, status, history and benchmark fields only as returned by the engine. Keep unknown data explicit. Do not fork routing, benchmarks, UI or observability.
+- Where configuration must expose explicit model override or explicit permission for Kiro's local YOLO launch, reuse existing typed engine contract and keep the standard default. Never silently enable unrestricted permissions and do not assume working directories are isolation. Support old versions where the new feature is absent by preserving old output and a clear compatibility diagnostic when explicitly requested.
+- Use offline fixtures and test normal `validate`, `status`, one-shot output, role/profile data, failures, default behaviour and integrated plan. Run focused tests using `.venv/bin/python`, existing worker identity and normal governance. No nested AIDO, live Kiro, installations, pushes or production changes. Update docs or examples as needed, and avoid pinning an unpublished commit or local path in product dependencies.
+
+### QA
+
+#### QA-KIRO-CLI — Full offline AIDO Code suite
+
+Kind: unit_test
+Required: true
+Timeout: 600
+Argv: [".venv/bin/python", "-m", "pytest", "-q", "-p", "no:cacheprovider"]
+
+### Out of scope
+
+- Direct account changes, new provider probes in the frontend, new routing logic, live deployment by workers and alternate validation layers.
+
+## Archived milestone M4
+
+Status: APPROVED
+
+### ID
+
 m4
 
 ### Objective
