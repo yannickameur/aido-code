@@ -192,7 +192,7 @@ kiro-frontend
 
 ### Objective
 
-Expose the Kiro worker through the existing AIDO Code frontend. See issue #30. The integrated engine contract from WI-KIRO-01 and WI-KIRO-02 is a prerequisite for launching this milestone.
+Expose the Kiro worker through the existing AIDO Code frontend. See issue #30. The integrated engine contract from WI-KIRO-01, WI-KIRO-02 and WI-KIRO-05 is a prerequisite for launching this milestone.
 
 ### Acceptance criteria
 
@@ -208,7 +208,7 @@ Capabilities: development
 
 Acceptance criteria:
 
-- Use the same `kiro` identity and registry/profile schema from the integrated engine. Make Kiro available in the existing worker and plan interfaces and show selection, model, quota/credit availability, status, history and benchmark fields only as returned by the engine. Keep unknown data explicit. Do not fork routing, benchmarks, UI or observability.
+- Use the same `kiro` identity and registry/profile schema from the integrated engine. Make Kiro available in the existing worker and plan interfaces and show selection, model, quota/credit availability, status, history and benchmark fields only as returned by the engine. Show days remaining and remaining daily credits or unknown when the engine returns them. Preserve the month-reset and pace-deferral diagnostics, without computing budgets in the frontend. Keep unknown data explicit. Do not fork routing, benchmarks, UI or observability.
 - Where configuration must expose explicit model override or explicit permission for Kiro's local YOLO launch, reuse existing typed engine contract and keep the standard default. Never silently enable unrestricted permissions and do not assume working directories are isolation. Support old versions where the new feature is absent by preserving old output and a clear compatibility diagnostic when explicitly requested.
 - Use offline fixtures and test normal `validate`, `status`, one-shot output, role/profile data, failures, default behaviour and integrated plan. Run focused tests using `.venv/bin/python`, existing worker identity and normal governance. No nested AIDO, live Kiro, installations, pushes or production changes. Update docs or examples as needed, and avoid pinning an unpublished commit or local path in product dependencies.
 
