@@ -321,3 +321,29 @@ class TestOutOfScopeAndSourcesParsed:
 
         assert document.milestone.out_of_scope == ()
         assert document.sources == ()
+
+
+class TestInstructionScope:
+    @pytest.mark.parametrize("scope", ["backend", "frontend"])
+    def test_valid_scope_is_parsed(self, tmp_path: Path, scope: str) -> None:
+        text = _valid_text().replace(
+            "Capabilities: development\n\nAcceptance criteria:\n\n- Criterion one.",
+            f"Capabilities: development\nInstruction scope: {scope}\n\nAcceptance criteria:\n\n- Criterion one.",
+            1,
+        )
+        document = parse_roadmap(_write_roadmap(tmp_path, text))
+        assert document.milestone.work_items[0].instruction_scope == scope
+
+    def test_absent_scope_is_none(self, tmp_path: Path) -> None:
+        document = parse_roadmap(_write_roadmap(tmp_path, _valid_text()))
+        assert document.milestone.work_items[0].instruction_scope is None
+
+    @pytest.mark.parametrize("value", ["", "fullstack", "Backend"])
+    def test_invalid_scope_rejected(self, tmp_path: Path, value: str) -> None:
+        text = _valid_text().replace(
+            "Capabilities: development\n\nAcceptance criteria:\n\n- Criterion one.",
+            f"Capabilities: development\nInstruction scope: {value}\n\nAcceptance criteria:\n\n- Criterion one.",
+            1,
+        )
+        with pytest.raises(InvalidRoadmapError, match="Instruction scope"):
+            parse_roadmap(_write_roadmap(tmp_path, text))

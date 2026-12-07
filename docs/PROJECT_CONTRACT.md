@@ -222,6 +222,8 @@ Free text. Not parsed structurally.
     non-empty capability names (free-form strings, mirrors
     `ai-dev-orchestrator`'s own `required_capabilities`, e.g.
     `development`).
+  - An optional `Instruction scope:` line may follow `Capabilities:`;
+    its value must be `backend` or `frontend`.
   - Followed by a blank line, then `Acceptance criteria:` and at least
     one `- ` bullet (a WorkItem with zero acceptance criteria is a
     fail-closed error — this is the sole normative contract a real DEV
@@ -377,7 +379,7 @@ purpose):
 | `execution` (`ExecutionConfig`) | `permission_mode=ExecutionPermissionMode.STANDARD` — an explicit, documented default (the manifest carries no `execution:` section at all, §2); `unrestricted` is out of scope for M1.4 (no per-project override mechanism yet — a real, separate, explicitly-voted future increment if ever needed, never invented here) |
 | `git` (`GitConfig`) | `base_branch="main"` — the same default `ProjectConfig.load()` already uses when a legacy `aido.yaml`'s own `git:` section is omitted |
 | `mvp` (`MVPConfig`) | `id=<ROADMAP.md's Current milestone ### ID, verbatim>`; `objective=<the combined template from §5>`; `acceptance_criteria=<Current milestone's own ### Acceptance criteria bullets, verbatim, never merged with WorkItem-level criteria>` |
-| `work_items` (`tuple[WorkItemConfig, ...]`) | one `WorkItemConfig` per parsed WorkItem (§3.1), fields copied verbatim (`id`, `title`, `required_capabilities` from `Capabilities:`, `dependencies` from `Dependencies:`, `acceptance_criteria` from its own bullets) |
+| `work_items` (`tuple[WorkItemConfig, ...]`) | one `WorkItemConfig` per parsed WorkItem (§3.1), fields copied verbatim (`id`, `title`, `required_capabilities` from `Capabilities:`, `dependencies` from `Dependencies:`, `acceptance_criteria` from its own bullets, optional `instruction_scope` from `Instruction scope:`) |
 | `qa_commands` (`tuple[ValidationCommand, ...]`) | one `ValidationCommand` per parsed QA entry (§3.1), fields copied verbatim |
 | `qa_protected_paths` | `()` — M1.4 does not yet give a project a way to declare protected test paths from `ROADMAP.md`; a real, separate future increment if a real need is established (À VOTER), never invented here |
 | `source_path` | the resolved `roadmap` path (the actual normative source, more meaningful here than the manifest path itself) |

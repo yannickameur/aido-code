@@ -261,3 +261,18 @@ class TestStateDirNonRegression:
         assert config.project.state_dir == (
             fake_home / ".local" / "state" / "ai-dev-orchestrator" / "projects" / "aido-code"
         )
+
+
+@pytest.mark.parametrize("scope", ["backend", "frontend", None])
+def test_instruction_scope_reaches_engine_work_item(tmp_path: Path, scope: str | None) -> None:
+    manifest_path = _make_project(tmp_path)
+    if scope is not None:
+        roadmap_path = manifest_path.parent / "ROADMAP.md"
+        roadmap_path.write_text(
+            roadmap_path.read_text().replace(
+                "Capabilities: development\n",
+                f"Capabilities: development\nInstruction scope: {scope}\n",
+            )
+        )
+
+    assert _build_plan(manifest_path).work_items[0].instruction_scope == scope
