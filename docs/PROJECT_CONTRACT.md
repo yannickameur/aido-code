@@ -248,6 +248,7 @@ Free text. Not parsed structurally.
   with the stdlib `json` module, never a shell string, never a Python
   literal eval — malformed JSON, a non-array, or a non-string element
   all fail closed).
+- `### Protected tests`: optional, a list of `- ` workspace-relative test paths (no absolute path, no `..`, no duplicates) explicitly approved for QA protection.
 - `### Out of scope`: optional, a list of `- ` bullets. Purely
   descriptive/documentation — never parsed into acceptance criteria,
   never fed to the engine plan (§6). Still structurally validated if
@@ -381,7 +382,7 @@ purpose):
 | `mvp` (`MVPConfig`) | `id=<ROADMAP.md's Current milestone ### ID, verbatim>`; `objective=<the combined template from §5>`; `acceptance_criteria=<Current milestone's own ### Acceptance criteria bullets, verbatim, never merged with WorkItem-level criteria>` |
 | `work_items` (`tuple[WorkItemConfig, ...]`) | one `WorkItemConfig` per parsed WorkItem (§3.1), fields copied verbatim (`id`, `title`, `required_capabilities` from `Capabilities:`, `dependencies` from `Dependencies:`, `acceptance_criteria` from its own bullets, optional `instruction_scope` from `Instruction scope:`) |
 | `qa_commands` (`tuple[ValidationCommand, ...]`) | one `ValidationCommand` per parsed QA entry (§3.1), fields copied verbatim |
-| `qa_protected_paths` | `()` — M1.4 does not yet give a project a way to declare protected test paths from `ROADMAP.md`; a real, separate future increment if a real need is established (À VOTER), never invented here |
+| `qa_protected_paths` | the milestone's optional `### Protected tests` bullets, verbatim (workspace-relative); `()` when the section is absent (historical behaviour). Only declared paths are protected |
 | `source_path` | the resolved `roadmap` path (the actual normative source, more meaningful here than the manifest path itself) |
 
 Before this plan is ever handed to the engine, `workspace` is confirmed
@@ -470,7 +471,6 @@ this plan only supplies *what's available* and *what to do*; nothing in
 - M2 sessions (`resume`, `/new`, `--continue`/`-c`) — entirely
   separate, unstarted; see `ROADMAP.md`, M2 (now itself an instance of
   this grammar's `## Current milestone`).
-- `qa_protected_paths` authored from `ROADMAP.md`.
 - A per-project override of `execution.permission_mode`/
   `git.base_branch`.
 - Multiple simultaneously-`APPROVED` milestones, or any notion of

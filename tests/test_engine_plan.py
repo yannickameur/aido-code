@@ -276,3 +276,33 @@ def test_instruction_scope_reaches_engine_work_item(tmp_path: Path, scope: str |
         )
 
     assert _build_plan(manifest_path).work_items[0].instruction_scope == scope
+
+
+def test_protected_tests_reach_qa_protected_paths(tmp_path: Path) -> None:
+    manifest_path = _make_project(tmp_path)
+    roadmap_path = manifest_path.parent / "ROADMAP.md"
+    text = roadmap_path.read_text()
+    marker = "### WorkItems"
+    roadmap_path.write_text(
+        text.replace(marker, "### Protected tests\n\n- tests/test_a.py\n- tests/unit\n\n" + marker, 1)
+    )
+
+    assert _build_plan(manifest_path).qa_protected_paths == ("tests/test_a.py", "tests/unit")
+
+
+def test_no_protected_tests_declaration_keeps_historical_empty(tmp_path: Path) -> None:
+    assert _build_plan(_make_project(tmp_path)).qa_protected_paths == ()
+
+
+@pytest.mark.parametrize("bad", ["/etc/x", "../x", "a/../b", "a.py\n- a.py"])
+def test_invalid_protected_tests_fail_closed(tmp_path: Path, bad: str) -> None:
+    from aido_code.roadmap import InvalidRoadmapError
+
+    manifest_path = _make_project(tmp_path)
+    roadmap_path = manifest_path.parent / "ROADMAP.md"
+    marker = "### WorkItems"
+    roadmap_path.write_text(
+        roadmap_path.read_text().replace(marker, f"### Protected tests\n\n- {bad}\n\n" + marker, 1)
+    )
+    with pytest.raises(InvalidRoadmapError):
+        parse_roadmap(roadmap_path)

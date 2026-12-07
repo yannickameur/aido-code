@@ -71,7 +71,7 @@ _KNOWN_VALIDATION_KINDS = frozenset(
 )
 
 _MILESTONE_SUBSECTION_TITLES = frozenset(
-    {"ID", "Objective", "Acceptance criteria", "WorkItems", "QA", "Out of scope"}
+    {"ID", "Objective", "Acceptance criteria", "WorkItems", "QA", "Protected tests", "Out of scope"}
 )
 
 
@@ -120,14 +120,16 @@ class QACommandSpec:
 class CurrentMilestone:
     __slots__ = (
         "status", "id", "objective", "acceptance_criteria",
-        "work_items", "qa_commands", "out_of_scope",
+        "work_items", "qa_commands", "out_of_scope", "protected_test_paths",
     )
 
     def __init__(
         self, *, status: str, id: str, objective: str, acceptance_criteria: tuple[str, ...],
         work_items: tuple[WorkItemSpec, ...], qa_commands: tuple[QACommandSpec, ...],
         out_of_scope: tuple[str, ...],
+        protected_test_paths: tuple[str, ...] = (),
     ) -> None:
+        self.protected_test_paths = protected_test_paths
         self.status = status
         self.id = id
         self.objective = objective
@@ -506,6 +508,22 @@ def _parse_qa_commands(lines: list[str]) -> tuple[QACommandSpec, ...]:
     return tuple(commands)
 
 
+def _parse_protected_paths(lines: list[str]) -> tuple[str, ...]:
+    """Explicitly approved test paths: workspace-relative, no '..', no duplicates."""
+    paths = _parse_bullets(lines, context="'### Protected tests'")
+    seen: set[str] = set()
+    for path in paths:
+        parts = path.split("/")
+        if path.startswith(("/", "\\")) or "\\" in path or ".." in parts or "" in parts[:-1]:
+            raise InvalidRoadmapError(
+                f"'### Protected tests': path must be workspace-relative without '..', got {path!r}"
+            )
+        if path in seen:
+            raise InvalidRoadmapError(f"'### Protected tests': duplicate path {path!r}")
+        seen.add(path)
+    return paths
+
+
 def _parse_current_milestone(lines: list[str]) -> CurrentMilestone:
     status, status_index = _parse_status_line(lines)
     remainder = lines[status_index + 1 :]
@@ -533,6 +551,11 @@ def _parse_current_milestone(lines: list[str]) -> CurrentMilestone:
     qa_content = _optional_single_section(sections, "QA")
     qa_commands = _parse_qa_commands(qa_content) if qa_content is not None else ()
 
+    protected_content = _optional_single_section(sections, "Protected tests")
+    protected_test_paths = (
+        _parse_protected_paths(protected_content) if protected_content is not None else ()
+    )
+
     out_of_scope_content = _optional_single_section(sections, "Out of scope")
     out_of_scope = (
         _parse_bullets(out_of_scope_content, context="'### Out of scope'")
@@ -542,6 +565,7 @@ def _parse_current_milestone(lines: list[str]) -> CurrentMilestone:
     return CurrentMilestone(
         status=status, id=milestone_id, objective=objective, acceptance_criteria=acceptance_criteria,
         work_items=work_items, qa_commands=qa_commands, out_of_scope=out_of_scope,
+        protected_test_paths=protected_test_paths,
     )
 
 

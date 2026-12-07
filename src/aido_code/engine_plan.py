@@ -162,6 +162,6 @@ def build_engine_plan(
         mvp=mvp,
         work_items=work_items,
         qa_commands=qa_commands,
-        qa_protected_paths=(),
+        qa_protected_paths=milestone.protected_test_paths,
         source_path=roadmap.source_path,
     )
