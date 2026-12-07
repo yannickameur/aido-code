@@ -163,6 +163,8 @@ execution:
   kiro_no_paid_credits_confirmed: true
   kiro_model_catalogue:
     - {model_id: qwen3-coder-next, context_window_tokens: 262144, rate_multiplier: 1}
+  kiro_credit_bounds:
+    - {model_id: qwen3-coder-next, max_credits: 1.0}
   kiro_usage_snapshot: /tmp/kiro-usage.json
 """)
         execution = _build_plan(path).execution
@@ -171,6 +173,7 @@ execution:
         assert execution.kiro_free_confirmed is True
         assert execution.kiro_no_paid_credits_confirmed is True
         assert execution.kiro_model_catalogue[0]["model_id"] == "qwen3-coder-next"
+        assert execution.kiro_credit_bounds == ({"model_id": "qwen3-coder-next", "max_credits": 1.0},)
 
     def test_full_fixture_produces_expected_project_config(self, tmp_path: Path) -> None:
         manifest_path = _make_project(tmp_path, project_id="myproject", project_name="MyProject")
@@ -267,8 +270,12 @@ class TestWorkerRegistryInjectionReachesEngine:
         assert (worker.worker_id, worker.provider, worker.model) == (
             "kiro", "kiro", "qwen3-coder-next",
         )
+        assert worker.default_profile_id == "standard"
         assert client.validate().providers == ("kiro",)
-        assert client.status().project_id == "myproject"
+        status = client.status()
+        assert status.project_id == "myproject"
+        assert status.initialized is False
+        assert status.work_items == ()
         assert "kiro" not in {worker.worker_id for worker in load_worker_registry().all_workers() if worker.enabled}
 
 
