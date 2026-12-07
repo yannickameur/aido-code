@@ -263,10 +263,16 @@ class TestStateDirNonRegression:
         )
 
 
-def test_instruction_scope_reaches_engine_work_item() -> None:
-    from aido_code.engine_plan import _build_work_item
-    from aido_code.roadmap import WorkItemSpec
+@pytest.mark.parametrize("scope", ["backend", "frontend", None])
+def test_instruction_scope_reaches_engine_work_item(tmp_path: Path, scope: str | None) -> None:
+    manifest_path = _make_project(tmp_path)
+    if scope is not None:
+        roadmap_path = manifest_path.parent / "ROADMAP.md"
+        roadmap_path.write_text(
+            roadmap_path.read_text().replace(
+                "Capabilities: development\n",
+                f"Capabilities: development\nInstruction scope: {scope}\n",
+            )
+        )
 
-    kwargs = dict(id="WI-1", title="t", dependencies=(), capabilities=("development",), acceptance_criteria=("a",))
-    assert _build_work_item(WorkItemSpec(**kwargs, instruction_scope="frontend")).instruction_scope == "frontend"
-    assert _build_work_item(WorkItemSpec(**kwargs)).instruction_scope is None
+    assert _build_plan(manifest_path).work_items[0].instruction_scope == scope
