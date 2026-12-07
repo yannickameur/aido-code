@@ -271,6 +271,31 @@ Acceptance criteria:
 - Use disposable Git repositories, isolated state and existing provider and subprocess doubles. Exercise DEV A, a different DEV B, required QA bound to the reviewed SHA and the governed merge. A failing QA or Git gate must prevent delivery and a success exit. Verify interrupt/recovery through the same engine entry point.
 - Update `docs/CLI_SPEC.md` and run the full offline suite. Keep regression coverage for `init`, `validate`, `status [--probe]`, `run`, `version`/`v`, `resume`, `--continue`/`-c`, the default REPL/Textual path and existing aliases. Use the existing Python 3.10 and 3.12 CI matrix with the released v0.2.2 engine.
 
+#### WI-ROLES-02 — Transport du périmètre de consignes
+
+Dependencies: none
+Capabilities: development
+Instruction scope: backend
+
+Acceptance criteria:
+
+- Parser `Instruction scope:` et transmettre la valeur optionnelle au moteur.
+- Tester les deux valeurs, le champ absent et les entrées invalides.
+- Garder les sorties normales et la sélection côté moteur.
+
+#### WI-ROLES-03 — Déclaration des tests protégés
+
+Dependencies: WI-ROLES-02
+Capabilities: development
+Instruction scope: frontend
+
+Acceptance criteria:
+
+- Acheminer les chemins de tests explicitement approuvés du jalon vers `ProjectConfig.qa_protected_paths`.
+- Réutiliser la baseline et le verdict existants.
+- Tester le chemin moderne et le comportement historique sans déclaration.
+- Ne protéger que les chemins déclarés.
+
 ### QA
 
 #### QA-M4-01 — Full offline frontend suite
