@@ -248,7 +248,7 @@ Free text. Not parsed structurally.
   with the stdlib `json` module, never a shell string, never a Python
   literal eval — malformed JSON, a non-array, or a non-string element
   all fail closed).
-- `### Protected tests`: optional, a list of `- ` workspace-relative test paths (no absolute path, no `..`, no duplicates) explicitly approved for QA protection.
+- `### Protected tests`: optional, a list of `- ` workspace-relative test file paths (no absolute path, `.` or `..` segments, or duplicates) explicitly approved for QA protection. Existing directories and paths resolving outside the workspace are rejected before engine construction.
 - `### Out of scope`: optional, a list of `- ` bullets. Purely
   descriptive/documentation — never parsed into acceptance criteria,
   never fed to the engine plan (§6). Still structurally validated if

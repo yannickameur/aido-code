@@ -30,7 +30,7 @@ from __future__ import annotations
 import json
 import math
 import re
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 from typing import Sequence
 
 __all__ = [
@@ -514,9 +514,15 @@ def _parse_protected_paths(lines: list[str]) -> tuple[str, ...]:
     seen: set[str] = set()
     for path in paths:
         parts = path.split("/")
-        if path.startswith(("/", "\\")) or "\\" in path or ".." in parts or "" in parts[:-1]:
+        if (
+            path.startswith(("/", "\\"))
+            or PureWindowsPath(path).drive
+            or "\\" in path
+            or "\0" in path
+            or any(part in ("", ".", "..") for part in parts)
+        ):
             raise InvalidRoadmapError(
-                f"'### Protected tests': path must be workspace-relative without '..', got {path!r}"
+                f"'### Protected tests': path must be workspace-relative without empty, '.' or '..' segments, got {path!r}"
             )
         if path in seen:
             raise InvalidRoadmapError(f"'### Protected tests': duplicate path {path!r}")

@@ -137,6 +137,11 @@ def build_engine_plan(
     _ensure_git_workspace(manifest.project.workspace)
 
     milestone = roadmap.milestone
+    workspace = manifest.project.workspace.resolve()
+    for path in milestone.protected_test_paths:
+        candidate = (workspace / path).resolve()
+        if not candidate.is_relative_to(workspace) or candidate.is_dir():
+            raise EnginePlanError(f"protected test path {path!r} must resolve to a file inside the workspace")
     project = ProjectIdentity(
         id=manifest.project.id,
         name=manifest.project.name,
