@@ -517,7 +517,9 @@ def _run_run(
 
 def _run_session_validate(config_path: str) -> str:
     try:
-        load_project_command_context(config_path)
+        context = load_project_command_context(config_path)
+        if context.manifest.execution:
+            build_engine_plan(context.manifest, context.roadmap, context.resources)
     except _PROJECT_COMMAND_ERRORS as exc:
         return f"Validation failed: {exc}"
     return "Configuration is valid."
