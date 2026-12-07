@@ -159,8 +159,12 @@ def test_packaged_default_includes_disabled_kiro(
     assert not by_id["kiro"].enabled
     assert by_id["kiro"].provider == by_id["kiro"].backend == "kiro"
     assert {p.profile_id: p.model for p in by_id["kiro"].profiles} == {
-        "standard": "qwen3-coder-next", "auto": "auto", "complex": "claude-sonnet-4-6",
+        "standard": "qwen3-coder-next", "auto": "auto", "haiku": "claude-haiku-4.5",
+        "deepseek": "deepseek-3.2", "minimax_m25": "minimax-m2.5",
+        "minimax_m21": "minimax-m2.1", "glm": "glm-5", "complex": "claude-sonnet-4.5",
     }
+    assert by_id["kiro"].default_profile_id == by_id["kiro"].estimator_profile_id == "standard"
+    assert {p.profile_id for p in by_id["kiro"].profiles if p.quality_tier.name == "COMPLEX"} == {"complex"}
 
     arthur, nora = by_id["gravity_primary"], by_id["gravity_secondary"]
     assert (arthur.display_name, nora.display_name) == ("Arthur", "Nora")
@@ -171,6 +175,19 @@ def test_packaged_default_includes_disabled_kiro(
         profile = next(p for p in worker.profiles if p.profile_id == "standard")
         assert profile.model == "claude-sonnet-4-6"
         assert profile.reasoning_effort is None
+
+
+def test_bmax_example_keeps_one_opt_in_kiro_with_packaged_profiles() -> None:
+    root = Path(__file__).resolve().parent.parent
+    packaged = yaml.safe_load((root / "src/aido_code/resources/default_workers.yaml").read_text())
+    example = yaml.safe_load((root / "examples/bmax-workers.yaml").read_text())
+    for registry in (packaged, example):
+        kiro = [worker for worker in registry["workers"] if worker["worker_id"] == "kiro"]
+        assert len(kiro) == 1
+        assert kiro[0]["enabled"] is False
+    assert next(w for w in packaged["workers"] if w["worker_id"] == "kiro") == next(
+        w for w in example["workers"] if w["worker_id"] == "kiro"
+    )
 
 
 def test_readme_worker_table_matches_packaged_default(

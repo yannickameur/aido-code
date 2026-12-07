@@ -16,6 +16,7 @@ from pathlib import Path
 from textwrap import dedent
 
 import pytest
+import yaml
 
 from orchestrator.execution_policy import ExecutionPermissionMode
 from orchestrator.project_config import ProjectConfig
@@ -27,6 +28,7 @@ from aido_code.engine_plan import EnginePlanError, MissingGitWorkspaceError, bui
 from aido_code.project_manifest import load_project_manifest
 from aido_code.project_resources import resolve_project_resources
 from aido_code.roadmap import parse_roadmap
+from aido_code.worker_config import load_worker_registry
 from tests.conftest import REGISTRY_TWO_WORKERS, NeverCalledAdapter, ScriptedRalphRunner
 
 _GIT_ENV = ["-c", "user.email=e2e@example.invalid", "-c", "user.name=E2E"]
@@ -243,6 +245,31 @@ class TestWorkerRegistryInjectionReachesEngine:
         assert snapshot.providers == ("anthropic",)
         assert snapshot.permission_mode == "standard"
         assert snapshot.base_branch == "main"
+
+    def test_opted_in_kiro_model_and_status_reach_engine_without_provider_call(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        manifest_path = _make_project(tmp_path)
+        monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "empty-config"))
+        registry_data = yaml.safe_load(
+            (Path(__file__).resolve().parent.parent / "src/aido_code/resources/default_workers.yaml").read_text()
+        )
+        kiro = next(worker for worker in registry_data["workers"] if worker["worker_id"] == "kiro")
+        kiro["enabled"] = True
+        registry_path = tmp_path / "kiro-workers.yaml"
+        registry_path.write_text(yaml.safe_dump({"workers": [kiro]}))
+        client = EngineClient.from_config(
+            _build_plan(manifest_path), worker_registry=WorkerRegistry.load(registry_path),
+            provider_adapters={"kiro": NeverCalledAdapter()}, subprocess_runner=ScriptedRalphRunner([]),
+        )
+
+        worker, = client.workers()
+        assert (worker.worker_id, worker.provider, worker.model) == (
+            "kiro", "kiro", "qwen3-coder-next",
+        )
+        assert client.validate().providers == ("kiro",)
+        assert client.status().project_id == "myproject"
+        assert "kiro" not in {worker.worker_id for worker in load_worker_registry().all_workers() if worker.enabled}
 
 
 class TestSharedWorkerRegistryAcrossProjects:
