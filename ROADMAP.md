@@ -275,7 +275,6 @@ Acceptance criteria:
 
 Dependencies: none
 Capabilities: development
-Instruction scope: backend
 
 Acceptance criteria:
 
@@ -287,7 +286,6 @@ Acceptance criteria:
 
 Dependencies: WI-ROLES-02
 Capabilities: development
-Instruction scope: frontend
 
 Acceptance criteria:
 
