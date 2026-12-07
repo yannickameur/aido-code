@@ -30,6 +30,7 @@ function and this path never calls ``.load()``).
 from __future__ import annotations
 
 import subprocess
+import inspect
 from pathlib import Path
 
 from orchestrator.execution_policy import ExecutionPermissionMode
@@ -142,7 +143,19 @@ def build_engine_plan(
         workspace=manifest.project.workspace,
         state_dir=_default_state_dir(manifest.project.id),
     )
-    execution = ExecutionConfig(permission_mode=ExecutionPermissionMode.STANDARD)
+    settings = dict(manifest.execution)
+    requested = set(settings) - {"permission_mode"}
+    supported = set(inspect.signature(ExecutionConfig).parameters)
+    if requested - supported:
+        raise EnginePlanError(
+            "installed ai-dev-orchestrator lacks requested Kiro execution settings: "
+            + ", ".join(sorted(requested - supported)) + ". Upgrade ai-dev-orchestrator."
+        )
+    mode = settings.pop("permission_mode", "standard")
+    for key in ("kiro_model_catalogue", "kiro_credit_bounds"):
+        if key in settings:
+            settings[key] = tuple(settings[key])
+    execution = ExecutionConfig(permission_mode=ExecutionPermissionMode(mode), **settings)
     git = GitConfig(base_branch=_GIT_BASE_BRANCH)
     mvp = MVPConfig(
         id=milestone.id,

@@ -160,8 +160,27 @@ provider, model, or `workers.yaml` path again.
 | juno | Juno | Mistral | vibe-default |
 | gravity_primary | Arthur | Gravity | claude-sonnet-4-6 |
 | gravity_secondary | Nora | Gravity | claude-sonnet-4-6 |
+| kiro | Kiro | Kiro | qwen3-coder-next |
 
-All eight workers are enabled, from four providers. See
+The first eight workers are enabled; Kiro is disabled by default. To opt in, copy the packaged
+worker registry to your AIDO user override and set `kiro.enabled: true`. Kiro's model can be
+changed through its normal worker profiles. The engine requires explicit Free account and
+no-paid-credit confirmations, a model catalogue, and a usage snapshot before a Kiro launch.
+For example, add to the project's `aido.yaml`:
+
+```yaml
+execution:
+  kiro_free_confirmed: true
+  kiro_no_paid_credits_confirmed: true
+  kiro_model_catalogue:
+    - {model_id: qwen3-coder-next, context_window_tokens: 262144, rate_multiplier: 1}
+  kiro_usage_snapshot: /absolute/path/to/kiro-usage.json
+```
+
+Kiro uses standard permissions by default. Local YOLO launch requires both
+`permission_mode: unrestricted` and `kiro_trust_all_tools: true` in `execution`.
+The engine performs the launch gate and computes credit availability; AIDO displays only its
+reported values. See
 [`CONTRIBUTORS.md`](CONTRIBUTORS.md) for who actually built AIDO Code
 so far.
 

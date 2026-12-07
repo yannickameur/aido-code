@@ -138,7 +138,7 @@ def test_packaged_default_loads_and_declares_an_enabled_worker(
     assert any(w.provider for w in enabled)
 
 
-def test_packaged_default_is_exactly_the_validated_eight_worker_pool(
+def test_packaged_default_includes_disabled_kiro(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "xdg-empty"))
@@ -147,15 +147,20 @@ def test_packaged_default_is_exactly_the_validated_eight_worker_pool(
     workers = load_worker_registry().all_workers()
     by_id = {w.worker_id: w for w in workers}
 
-    assert len(workers) == 8
-    assert all(w.enabled for w in workers)
-    assert {w.provider for w in workers} == {"anthropic", "openai", "mistral", "gravity"}
+    assert len(workers) == 9
+    assert all(w.enabled for w in workers if w.worker_id != "kiro")
+    assert {w.provider for w in workers} == {"anthropic", "openai", "mistral", "gravity", "kiro"}
     assert {w.display_name for w in workers} == {
-        "Alice", "Lydie", "Victor", "Yannick", "Nathaniel", "Juno", "Arthur", "Nora",
+        "Alice", "Lydie", "Victor", "Yannick", "Nathaniel", "Juno", "Arthur", "Nora", "Kiro",
     }
     assert "dana" not in by_id and "kai" not in by_id
     assert not any(w.provider in {"deepseek", "kimi"} for w in workers)
     assert not any(w.display_name.lower() == "gravity" for w in workers)
+    assert not by_id["kiro"].enabled
+    assert by_id["kiro"].provider == by_id["kiro"].backend == "kiro"
+    assert {p.profile_id: p.model for p in by_id["kiro"].profiles} == {
+        "standard": "qwen3-coder-next", "auto": "auto", "complex": "claude-sonnet-4-6",
+    }
 
     arthur, nora = by_id["gravity_primary"], by_id["gravity_secondary"]
     assert (arthur.display_name, nora.display_name) == ("Arthur", "Nora")

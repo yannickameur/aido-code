@@ -272,6 +272,8 @@ def _worker_probe_state(worker: WorkerSnapshot, provider_states: dict[str, Provi
         return "available"
     if state.reason.startswith("probe_error"):
         return sanitize_for_terminal(state.reason)
+    if worker.provider == "kiro":
+        return sanitize_for_terminal(state.reason)
     if state.reason == "quota_exhausted":
         return "quota"
     if state.reason in ("auth_error", "provider_error"):
@@ -321,6 +323,14 @@ def format_provider_quotas(providers: tuple[ProviderSnapshot, ...]) -> str:
         lines.append(f"  {sanitize_for_terminal(snapshot.provider)}:")
         if not snapshot.quota_windows:
             lines.append("    quota: unknown")
+        if snapshot.provider == "kiro":
+            days = getattr(snapshot, "days_remaining", None)
+            daily = getattr(snapshot, "daily_credit_remaining", None)
+            allowance = getattr(snapshot, "daily_credit_allowance", None)
+            lines.append(f"    days remaining: {days if days is not None else 'unknown'}")
+            lines.append(f"    daily credits remaining: {daily if daily is not None else 'unknown'}"
+                         f" / {allowance if allowance is not None else 'unknown'}")
+            lines.append(f"    availability: {sanitize_for_terminal(snapshot.reason)}")
         for window in snapshot.quota_windows:
             utilization = sanitize_for_terminal(f"{window.utilization:.0%}") if window.utilization is not None else "unknown"
             remaining = sanitize_for_terminal(f"{window.remaining:.0%}") if window.remaining is not None else "unknown"

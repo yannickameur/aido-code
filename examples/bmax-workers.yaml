@@ -300,3 +300,26 @@ workers:
         quality_tier: STANDARD
         model: qwen3.5:9b
         cost_rank: 0
+
+  - worker_id: kiro
+    display_name: Kiro
+    enabled: false
+    provider: kiro
+    backend: kiro
+    priority: 60
+    capabilities: [development, qa_testing]
+    default_profile_id: standard
+    estimator_profile_id: standard
+    profiles:
+      standard:
+        quality_tier: STANDARD
+        model: qwen3-coder-next
+        cost_rank: 20
+      auto:
+        quality_tier: STANDARD
+        model: auto
+        cost_rank: 20
+      complex:
+        quality_tier: COMPLEX
+        model: claude-sonnet-4-6
+        cost_rank: 30
