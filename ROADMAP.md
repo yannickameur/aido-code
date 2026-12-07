@@ -182,6 +182,33 @@ M4 criteria below retain the historical baseline used by persisted state.
 Follow [issue #23](https://github.com/yannickameur/aido-code/issues/23) for
 the release gate.
 
+## Routage dynamique — APPROUVÉ, en attente de clôture du cycle 1
+
+Clôturer #77 et #27 avant WI-ROUTING-01, puis WI-ROUTING-02 côté moteur.
+Pour la recette frontend de WI-ROUTING-02, réutiliser l’affichage de #27
+pour distinguer fournisseur joignable, modèle installé et profil éligible.
+Afficher les refus mémoire, contexte ou qualification, les données inconnues
+et le repli lorsque le moteur les fournit. La réserve et la qualification
+relèvent du moteur. Vérifier les affichages sans sonde et préserver
+stdout, stderr et les codes de sortie de `aido -p`.
+
+## Consignes multi-rôles — APPROUVÉ POUR RÉALISATION
+
+Le cycle est approuvé pour le WorkItem Flow. L’activation utilise des
+checkouts de réalisation séparés, un contrôleur stable et des jalons propres.
+Le jalon courant de ce checkout reste le contrat actif.
+
+Le dossier `docs/MULTI_ROLE_GUIDANCE.md` du moteur décrit le contrat.
+
+| WorkItem proposé | Dépendances | Critères d’acceptation |
+|---|---|---|
+| WI-ROLES-02 — Transport du périmètre de consignes | Contrat moteur de WI-ROLES-01 disponible dans l’environnement de test | Parser `Instruction scope:` et transmettre la valeur optionnelle au moteur. Tester les deux valeurs, le champ absent et les entrées invalides. Garder les sorties normales et la sélection côté moteur. |
+| WI-ROLES-03 — Déclaration des tests protégés | WI-ROLES-02 | Acheminer les chemins de tests explicitement approuvés du jalon vers `ProjectConfig.qa_protected_paths`. Réutiliser la baseline et le verdict existants. Tester le chemin moderne et le comportement historique sans déclaration. Ne protéger que les chemins déclarés. |
+
+AIDO Code charge et valide la roadmap puis transmet le plan. Le moteur
+sélectionne les consignes, contrôle les permissions et produit les preuves.
+La qualification finale du pilote relève de WI-ROLES-04 côté moteur.
+
 ## Current milestone
 
 Status: APPROVED
