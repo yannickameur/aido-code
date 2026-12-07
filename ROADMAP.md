@@ -188,6 +188,49 @@ Status: APPROVED
 
 ### ID
 
+kiro-frontend-qualification
+
+### Objective
+
+Qualify the shipped AIDO Code Kiro configuration against the exact integrated engine and prepare the compatible 0.2.6 release. WI-KIRO-03 and the engine's WI-KIRO-04 are prerequisites.
+
+### Acceptance criteria
+
+- The AIDO Code packaged registry and examples mirror the eight observed profile model IDs, the default Qwen profile and the complex-only Sonnet 4.5 profile in the reviewed engine.
+- AIDO Code continues to hand off routing and the quota decisions to the engine.
+
+### WorkItems
+
+#### WI-KIRO-04B — Qualify the combined AIDO Code release candidate
+
+Dependencies: none
+Capabilities: development
+
+Acceptance criteria:
+
+- Keep Kiro opt-in and its one identity. Synchronize its packaged registry and examples with the engine profile catalogue, including the native Sonnet 4.5 identifier and all eight model choices. Match the engine's typed task override if the governed engine WI-KIRO-04 extends that contract.
+- Verify status and model configuration with offline tests using the existing engine boundary and preserve compatibility for projects without Kiro.
+- Prepare AIDO Code 0.2.6 and its narrowly compatible engine dependency, packaging fixtures and installation instructions. Pin CI to the approved engine GitHub archive SHA `27be617b201f65a42df9c883fd259ff595793ee3` used by QA. The operator publishes the engine branch before opening the frontend PR. Do not fetch unavailable unpublished sources in offline QA, install tools, publish, push, or change running services.
+
+### QA
+
+#### QA-KIRO-FRONTEND-RELEASE — Full offline AIDO Code suite
+
+Kind: unit_test
+Required: true
+Timeout: 600
+Argv: [".venv/bin/python", "-m", "pytest", "-q", "-p", "no:cacheprovider"]
+
+### Out of scope
+
+- Paid spending, parallel routing, automatic model installs, direct SQLite modifications and deployed runtime changes by workers.
+
+## Archived milestone Kiro frontend
+
+Status: APPROVED
+
+### ID
+
 kiro-frontend
 
 ### Objective
