@@ -3,15 +3,15 @@ PROJECT_CONTRACT.md`` §2).
 
 Parses a project's ``aido.yaml`` — the launch manifest only, never the
 executable contract itself (``ROADMAP.md``, §3, parsed by a different,
-later WorkItem). A user project's manifest knows exactly four things —
-which project, which roadmap, which resources, which first instruction —
+later WorkItem). A user project's manifest names the project, roadmap,
+resources, first instruction, and optional engine execution settings,
 and never a worker, a provider, a model, or a ``workers.yaml`` path
 (that boundary belongs to ``aido_code.worker_config``, §4).
 
 **Allowed top-level keys, exhaustively**: ``schema_version``, ``project``
 (``id``/``name``/``workspace``), ``roadmap``, ``resources``,
-``initial_prompt``. Any other top-level key — ``workers``, ``providers``,
-``models``, ``mvp``, ``work_items``, ``qa``, ``execution``, ``git``, or
+``initial_prompt``, ``execution``. Any other top-level key — ``workers``, ``providers``,
+``models``, ``mvp``, ``work_items``, ``qa``, ``git``, or
 anything else — is rejected, fail-closed, before a single field is
 trusted. This mirrors ``ai-dev-orchestrator``'s own
 ``orchestrator.project_config._reject_unknown_keys``/
@@ -64,8 +64,11 @@ DEFAULT_MANIFEST_FILENAME = "aido.yaml"
 # matching, never a general secret scanner.
 _FORBIDDEN_KEY_SUBSTRINGS = ("api_key", "apikey", "token", "secret", "password", "passwd", "credential")
 
-_TOP_LEVEL_KEYS = frozenset({"schema_version", "project", "roadmap", "resources", "initial_prompt"})
+_TOP_LEVEL_KEYS = frozenset({"schema_version", "project", "roadmap", "resources", "initial_prompt", "execution"})
 _PROJECT_KEYS = frozenset({"id", "name", "workspace"})
+_EXECUTION_KEYS = frozenset({"permission_mode", "kiro_cli", "kiro_trust_all_tools", "kiro_free_confirmed",
+                             "kiro_no_paid_credits_confirmed", "kiro_model_catalogue", "kiro_usage_snapshot",
+                             "kiro_credit_bounds"})
 
 # Same pattern ai-dev-orchestrator's own project_config._PROJECT_ID_PATTERN
 # uses — letters/digits/'.'/'_'/'-', must start with a letter or digit,
@@ -100,7 +103,7 @@ def _reject_secrets(data: Any, *, path: str = "") -> None:
     if isinstance(data, Mapping):
         for key, value in data.items():
             key_str = str(key).lower()
-            if any(bad in key_str for bad in _FORBIDDEN_KEY_SUBSTRINGS):
+            if key_str != "context_window_tokens" and any(bad in key_str for bad in _FORBIDDEN_KEY_SUBSTRINGS):
                 raise InvalidProjectManifestError(
                     f"field {(path + '.' + str(key)) if path else key!r} looks like a secret "
                     "(api keys/tokens/credentials never belong in aido.yaml — "
@@ -180,11 +183,11 @@ class ProjectIdentity:
 class ProjectManifest:
     """A fully loaded, validated ``aido.yaml`` (schema v1, §2)."""
 
-    __slots__ = ("schema_version", "project", "roadmap", "resources", "initial_prompt", "source_path")
+    __slots__ = ("schema_version", "project", "roadmap", "resources", "initial_prompt", "source_path", "execution")
 
     def __init__(
         self, *, schema_version: int, project: ProjectIdentity, roadmap: Path, resources: Path,
-        initial_prompt: str, source_path: Path,
+        initial_prompt: str, source_path: Path, execution: dict[str, object] | None = None,
     ) -> None:
         self.schema_version = schema_version
         self.project = project
@@ -192,6 +195,7 @@ class ProjectManifest:
         self.resources = resources
         self.initial_prompt = initial_prompt
         self.source_path = source_path
+        self.execution = execution or {}
 
 
 def load_project_manifest(path: str | Path) -> ProjectManifest:
@@ -238,7 +242,44 @@ def load_project_manifest(path: str | Path) -> ProjectManifest:
 
     initial_prompt = _require_str(top, "initial_prompt", context="aido.yaml")
 
+    execution = _require_mapping(top.get("execution", {}), context="execution")
+    _reject_unknown_keys(execution, _EXECUTION_KEYS, context="execution")
+    mode = execution.get("permission_mode", "standard")
+    if mode not in ("standard", "unrestricted"):
+        raise InvalidProjectManifestError("execution.permission_mode must be standard or unrestricted")
+    for key in ("kiro_trust_all_tools", "kiro_free_confirmed", "kiro_no_paid_credits_confirmed"):
+        if key in execution and type(execution[key]) is not bool:
+            raise InvalidProjectManifestError(f"execution.{key} must be a bool")
+    if "kiro_cli" in execution and (not isinstance(execution["kiro_cli"], str)
+                                    or not execution["kiro_cli"].strip()
+                                    or any(ord(char) < 32 for char in execution["kiro_cli"])):
+        raise InvalidProjectManifestError("execution.kiro_cli must be a non-empty executable name or path")
+    if "kiro_usage_snapshot" in execution and (not isinstance(execution["kiro_usage_snapshot"], str)
+                                               or not Path(execution["kiro_usage_snapshot"]).is_absolute()
+                                               or any(ord(char) < 32 for char in execution["kiro_usage_snapshot"])):
+        raise InvalidProjectManifestError("execution.kiro_usage_snapshot must be an absolute path")
+    for key, fields in (("kiro_model_catalogue", {"model_id", "context_window_tokens", "rate_multiplier"}),
+                        ("kiro_credit_bounds", {"model_id", "max_credits"})):
+        if key not in execution:
+            continue
+        entries = execution[key]
+        if not isinstance(entries, list) or any(not isinstance(item, dict) or set(item) != fields
+                                                or not isinstance(item["model_id"], str) or not item["model_id"].strip()
+                                                for item in entries):
+            raise InvalidProjectManifestError(f"execution.{key} has invalid entries")
+        if len({item["model_id"] for item in entries}) != len(entries):
+            raise InvalidProjectManifestError(f"execution.{key} has duplicate models")
+        for item in entries:
+            if key == "kiro_model_catalogue":
+                window, rate = item["context_window_tokens"], item["rate_multiplier"]
+                valid = type(window) is int and window > 0 and type(rate) in (int, float) and 0 <= rate < float("inf")
+            else:
+                amount = item["max_credits"]
+                valid = type(amount) in (int, float) and 0 < amount < float("inf")
+            if not valid:
+                raise InvalidProjectManifestError(f"execution.{key} has invalid numeric values")
+
     return ProjectManifest(
         schema_version=schema_version, project=project, roadmap=roadmap, resources=resources,
-        initial_prompt=initial_prompt, source_path=source_path,
+        initial_prompt=initial_prompt, source_path=source_path, execution=dict(execution),
     )

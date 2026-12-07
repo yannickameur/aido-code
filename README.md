@@ -56,9 +56,19 @@ For rollback, keep the previous v0.2.2 AIDO environment and restore its
 launcher and compatible global worker registry together; do not downgrade
 packages in the new environment. See [BMAX deployment and rollback](docs/BMAX_DEPLOYMENT.md).
 
-This checkout targets AIDO Code v0.2.4 and requires
-`ai-dev-orchestrator>=0.2.3,<0.3`. No sibling checkout
-and no manual worker configuration are needed: AIDO Code resolves its own
+This checkout targets AIDO Code v0.2.6 and requires
+`ai-dev-orchestrator>=0.2.6,<0.2.7`. Until the engine 0.2.6 release is
+published, install this checkout with the approved engine commit after the
+operator publishes that commit to GitHub:
+
+```bash
+python3.14 -m venv .venv
+. .venv/bin/activate
+pip install https://github.com/yannickameur/ai-dev-orchestrator/archive/27be617b201f65a42df9c883fd259ff595793ee3.tar.gz
+pip install .
+```
+
+No sibling checkout or manual worker configuration is needed: AIDO Code resolves its own
 global worker pool (see "Workers" below). For development, clone this
 repository and install it editable next to an engine checkout
 (`CONTRIBUTING.md`).
@@ -160,8 +170,31 @@ provider, model, or `workers.yaml` path again.
 | juno | Juno | Mistral | vibe-default |
 | gravity_primary | Arthur | Gravity | claude-sonnet-4-6 |
 | gravity_secondary | Nora | Gravity | claude-sonnet-4-6 |
+| kiro | Kiro | Kiro | qwen3-coder-next |
 
-All eight workers are enabled, from four providers. See
+The first eight workers are enabled; Kiro is disabled by default. To opt in, copy the packaged
+worker registry to your AIDO user override and set `kiro.enabled: true`. Kiro's model can be
+changed through its eight normal worker profiles; the complex profile uses native
+`claude-sonnet-4.5`. The engine requires explicit Free account and
+no-paid-credit confirmations, a model catalogue, a usage snapshot, and a
+conservative credit bound for each model used in routing before a Kiro launch.
+For example, add to the project's `aido.yaml`:
+
+```yaml
+execution:
+  kiro_free_confirmed: true
+  kiro_no_paid_credits_confirmed: true
+  kiro_model_catalogue:
+    - {model_id: qwen3-coder-next, context_window_tokens: 262144, rate_multiplier: 1}
+  kiro_credit_bounds:
+    - {model_id: qwen3-coder-next, max_credits: 1.0}
+  kiro_usage_snapshot: /absolute/path/to/kiro-usage.json
+```
+
+Kiro uses standard permissions by default. Local YOLO launch requires both
+`permission_mode: unrestricted` and `kiro_trust_all_tools: true` in `execution`.
+The engine performs the launch gate and computes credit availability; AIDO displays only its
+reported values. See
 [`CONTRIBUTORS.md`](CONTRIBUTORS.md) for who actually built AIDO Code
 so far.
 

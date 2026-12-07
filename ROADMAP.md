@@ -188,6 +188,92 @@ Status: APPROVED
 
 ### ID
 
+kiro-frontend-qualification
+
+### Objective
+
+Qualify the shipped AIDO Code Kiro configuration against the exact integrated engine and prepare the compatible 0.2.6 release. WI-KIRO-03 and the engine's WI-KIRO-04 are prerequisites.
+
+### Acceptance criteria
+
+- The AIDO Code packaged registry and examples mirror the eight observed profile model IDs, the default Qwen profile and the complex-only Sonnet 4.5 profile in the reviewed engine.
+- AIDO Code continues to hand off routing and the quota decisions to the engine.
+
+### WorkItems
+
+#### WI-KIRO-04B — Qualify the combined AIDO Code release candidate
+
+Dependencies: none
+Capabilities: development
+
+Acceptance criteria:
+
+- Keep Kiro opt-in and its one identity. Synchronize its packaged registry and examples with the engine profile catalogue, including the native Sonnet 4.5 identifier and all eight model choices. Match the engine's typed task override if the governed engine WI-KIRO-04 extends that contract.
+- Verify status and model configuration with offline tests using the existing engine boundary and preserve compatibility for projects without Kiro.
+- Prepare AIDO Code 0.2.6 and its narrowly compatible engine dependency, packaging fixtures and installation instructions. Pin CI to the approved engine GitHub archive SHA `27be617b201f65a42df9c883fd259ff595793ee3` used by QA. The operator publishes the engine branch before opening the frontend PR. Do not fetch unavailable unpublished sources in offline QA, install tools, publish, push, or change running services.
+
+### QA
+
+#### QA-KIRO-FRONTEND-RELEASE — Full offline AIDO Code suite
+
+Kind: unit_test
+Required: true
+Timeout: 600
+Argv: [".venv/bin/python", "-m", "pytest", "-q", "-p", "no:cacheprovider"]
+
+### Out of scope
+
+- Paid spending, parallel routing, automatic model installs, direct SQLite modifications and deployed runtime changes by workers.
+
+## Archived milestone Kiro frontend
+
+Status: APPROVED
+
+### ID
+
+kiro-frontend
+
+### Objective
+
+Expose the Kiro worker through the existing AIDO Code frontend. See issue #30. The integrated engine contract from WI-KIRO-01, WI-KIRO-02 and WI-KIRO-05 is a prerequisite for launching this milestone.
+
+### Acceptance criteria
+
+- Use the existing engine client, registry, typed manifest and status/rendering paths. The engine selects workers and profiles, governs execution and determines quota and eligibility.
+- Preserve old configs, CLI/sysout protocols, and current behavior for projects that do not opt into Kiro.
+
+### WorkItems
+
+#### WI-KIRO-03 — Surface Kiro through the existing AIDO Code seams
+
+Dependencies: none
+Capabilities: development
+
+Acceptance criteria:
+
+- Use the same `kiro` identity and registry/profile schema from the integrated engine. Make Kiro available in the existing worker and plan interfaces and show selection, model, quota/credit availability, status, history and benchmark fields only as returned by the engine. Show days remaining and remaining daily credits or unknown when the engine returns them. Preserve the month-reset and pace-deferral diagnostics, without computing budgets in the frontend. Keep unknown data explicit. Do not fork routing, benchmarks, UI or observability.
+- Where configuration must expose explicit model override or explicit permission for Kiro's local YOLO launch, reuse existing typed engine contract and keep the standard default. Never silently enable unrestricted permissions and do not assume working directories are isolation. Support old versions where the new feature is absent by preserving old output and a clear compatibility diagnostic when explicitly requested.
+- Use offline fixtures and test normal `validate`, `status`, one-shot output, role/profile data, failures, default behaviour and integrated plan. Run focused tests using `.venv/bin/python`, existing worker identity and normal governance. No nested AIDO, live Kiro, installations, pushes or production changes. Update docs or examples as needed, and avoid pinning an unpublished commit or local path in product dependencies.
+
+### QA
+
+#### QA-KIRO-CLI — Full offline AIDO Code suite
+
+Kind: unit_test
+Required: true
+Timeout: 600
+Argv: [".venv/bin/python", "-m", "pytest", "-q", "-p", "no:cacheprovider"]
+
+### Out of scope
+
+- Direct account changes, new provider probes in the frontend, new routing logic, live deployment by workers and alternate validation layers.
+
+## Archived milestone M4
+
+Status: APPROVED
+
+### ID
+
 m4
 
 ### Objective
