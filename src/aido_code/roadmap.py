@@ -87,12 +87,14 @@ class InvalidRoadmapError(RoadmapError):
 
 
 class WorkItemSpec:
-    __slots__ = ("id", "title", "dependencies", "capabilities", "acceptance_criteria")
+    __slots__ = ("id", "title", "dependencies", "capabilities", "acceptance_criteria", "instruction_scope")
 
     def __init__(
         self, *, id: str, title: str, dependencies: tuple[str, ...],
         capabilities: tuple[str, ...], acceptance_criteria: tuple[str, ...],
+        instruction_scope: str | None = None,
     ) -> None:
+        self.instruction_scope = instruction_scope
         self.id = id
         self.title = title
         self.dependencies = dependencies
@@ -286,14 +288,30 @@ def _parse_dependencies_value(raw: str, *, item_id: str) -> tuple[str, ...]:
 
 def _parse_work_item_body(
     lines: list[str], *, item_id: str,
-) -> tuple[tuple[str, ...], tuple[str, ...], tuple[str, ...]]:
+) -> tuple[tuple[str, ...], tuple[str, ...], tuple[str, ...], str | None]:
     non_blank_lines = _non_blank(lines)
     if len(non_blank_lines) < 3:
         raise InvalidRoadmapError(
             f"WorkItem {item_id!r}: body must contain 'Dependencies:', 'Capabilities:', and "
             "'Acceptance criteria:' lines, in that order"
         )
-    dependencies_line, capabilities_line, acceptance_label, *bullet_lines = non_blank_lines
+    dependencies_line, capabilities_line, *rest_lines = non_blank_lines
+    scope_line = None
+    if rest_lines[0].startswith("Instruction scope:"):
+        scope_line, *rest_lines = rest_lines
+    if not rest_lines:
+        raise InvalidRoadmapError(
+            f"WorkItem {item_id!r}: body must contain 'Dependencies:', 'Capabilities:', and "
+            "'Acceptance criteria:' lines, in that order"
+        )
+    acceptance_label, *bullet_lines = rest_lines
+    instruction_scope = None
+    if scope_line is not None:
+        instruction_scope = scope_line[len("Instruction scope:") :].strip()
+        if instruction_scope not in ("backend", "frontend"):
+            raise InvalidRoadmapError(
+                f"WorkItem {item_id!r}: 'Instruction scope:' must be 'backend' or 'frontend', got {instruction_scope!r}"
+            )
 
     dependencies_match = re.match(r"^Dependencies:\s*(.*)$", dependencies_line)
     if dependencies_match is None:
@@ -313,7 +331,7 @@ def _parse_work_item_body(
         raise InvalidRoadmapError(
             f"WorkItem {item_id!r}: expected 'Acceptance criteria:' as the third body line, got {acceptance_label!r}"
         )
-    capabilities_index = lines.index(capabilities_line)
+    capabilities_index = lines.index(scope_line if scope_line is not None else capabilities_line)
     acceptance_index = lines.index(acceptance_label, capabilities_index + 1)
     if not any(not line.strip() for line in lines[capabilities_index + 1 : acceptance_index]):
         raise InvalidRoadmapError(f"WorkItem {item_id!r}: expected a blank line before 'Acceptance criteria:'")
@@ -326,7 +344,7 @@ def _parse_work_item_body(
         for line in bullet_lines
     )
 
-    return dependencies, capabilities, acceptance_criteria
+    return dependencies, capabilities, acceptance_criteria, instruction_scope
 
 
 def _detect_dependency_cycle(items: Sequence[WorkItemSpec]) -> None:
@@ -370,11 +388,12 @@ def _parse_work_items(lines: list[str]) -> tuple[WorkItemSpec, ...]:
         if item_id in seen_ids:
             raise InvalidRoadmapError(f"duplicate WorkItem id {item_id!r}")
         seen_ids.add(item_id)
-        dependencies, capabilities, acceptance_criteria = _parse_work_item_body(content, item_id=item_id)
+        dependencies, capabilities, acceptance_criteria, instruction_scope = _parse_work_item_body(content, item_id=item_id)
         items.append(
             WorkItemSpec(
                 id=item_id, title=title, dependencies=dependencies,
                 capabilities=capabilities, acceptance_criteria=acceptance_criteria,
+                instruction_scope=instruction_scope,
             )
         )
 

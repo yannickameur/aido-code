@@ -110,6 +110,7 @@ def _build_work_item(spec: WorkItemSpec) -> WorkItemConfig:
         required_capabilities=spec.capabilities,
         dependencies=spec.dependencies,
         acceptance_criteria=spec.acceptance_criteria,
+        instruction_scope=spec.instruction_scope,
     )
 
 

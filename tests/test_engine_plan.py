@@ -261,3 +261,12 @@ class TestStateDirNonRegression:
         assert config.project.state_dir == (
             fake_home / ".local" / "state" / "ai-dev-orchestrator" / "projects" / "aido-code"
         )
+
+
+def test_instruction_scope_reaches_engine_work_item() -> None:
+    from aido_code.engine_plan import _build_work_item
+    from aido_code.roadmap import WorkItemSpec
+
+    kwargs = dict(id="WI-1", title="t", dependencies=(), capabilities=("development",), acceptance_criteria=("a",))
+    assert _build_work_item(WorkItemSpec(**kwargs, instruction_scope="frontend")).instruction_scope == "frontend"
+    assert _build_work_item(WorkItemSpec(**kwargs)).instruction_scope is None
