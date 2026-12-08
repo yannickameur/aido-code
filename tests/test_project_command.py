@@ -118,6 +118,56 @@ class TestLoadProjectCommandContext:
             load_project_command_context(target / "aido.yaml")
 
 
+UNLAUNCHABLE_PROFILE_OVERRIDE = dedent(
+    """
+    workers:
+      - worker_id: vivi
+        display_name: Vivi
+        enabled: true
+        provider: nvidia
+        backend: opencode
+        capabilities: [development]
+        profiles:
+          standard:
+            quality_tier: STANDARD
+            model: nvidia/nvidia/nemotron-3.5-super-vl-120b-a12b
+            reasoning_effort: high
+            cost_rank: 20
+        default_profile_id: standard
+        estimator_profile_id: standard
+    """
+)
+
+
+class TestValidateRefusesUnlaunchableProfiles:
+    def test_backend_rejected_profile_option_fails_validate(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str],
+    ) -> None:
+        target = _init(tmp_path)
+        override = tmp_path / "xdg" / "aido" / "workers.yaml"
+        override.parent.mkdir(parents=True)
+        override.write_text(UNLAUNCHABLE_PROFILE_OVERRIDE)
+        monkeypatch.setenv("XDG_CONFIG_HOME", str(override.parent.parent))
+        monkeypatch.chdir(target)
+
+        assert entrypoint.main(["validate"]) != 0
+        err = capsys.readouterr().err
+        assert "vivi" in err and "reasoning_effort" in err
+
+    def test_same_profile_without_the_option_validates(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str],
+    ) -> None:
+        target = _init(tmp_path)
+        override = tmp_path / "xdg" / "aido" / "workers.yaml"
+        override.parent.mkdir(parents=True)
+        override.write_text(UNLAUNCHABLE_PROFILE_OVERRIDE.replace("reasoning_effort: high", ""))
+        monkeypatch.setenv("XDG_CONFIG_HOME", str(override.parent.parent))
+        monkeypatch.chdir(target)
+
+        assert entrypoint.main(["validate"]) == 0
+        assert "\nVALID\n" in capsys.readouterr().out
+
+
 class TestValidateCommand:
     def test_bmax_global_override_validates_without_provider_probe(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch,

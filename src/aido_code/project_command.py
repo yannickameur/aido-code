@@ -16,7 +16,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from pathlib import Path
 
-from orchestrator.worker_registry import WorkerRegistry
+from orchestrator.engine import EngineConfigError, validate_worker_registry
+from orchestrator.worker_registry import WorkerRegistry, WorkerRegistryError
 
 from aido_code.project_manifest import ProjectManifest, load_project_manifest
 from aido_code.project_resources import ResolvedProjectResources, resolve_project_resources
@@ -47,6 +48,11 @@ def load_project_command_context(manifest_path: str | Path = "aido.yaml") -> Pro
     roadmap = parse_roadmap(manifest.roadmap)
     resources = resolve_project_resources(manifest, roadmap)
     worker_registry = load_worker_registry()
+    try:
+        # Same contract the engine applies at launch: refuse now what it would reject later.
+        validate_worker_registry(worker_registry)
+    except EngineConfigError as exc:
+        raise WorkerRegistryError(str(exc)) from exc
     return ProjectCommandContext(
         manifest=manifest, roadmap=roadmap, resources=resources, worker_registry=worker_registry,
     )

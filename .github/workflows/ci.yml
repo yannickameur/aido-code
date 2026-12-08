@@ -21,7 +21,7 @@ jobs:
         with:
           python-version-file: .python-version
       - name: Install the released engine
-        run: pip install https://github.com/yannickameur/ai-dev-orchestrator/releases/download/v0.2.11/ai_dev_orchestrator-0.2.11-py3-none-any.whl
+        run: pip install https://github.com/yannickameur/ai-dev-orchestrator/releases/download/v0.2.12/ai_dev_orchestrator-0.2.12-py3-none-any.whl
       - name: Install AIDO Code and test dependencies
         run: pip install -e ".[test]"
       - name: Configure Git identity for disposable test repos
