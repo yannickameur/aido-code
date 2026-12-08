@@ -520,7 +520,7 @@ class TestConfig:
         assert "current_milestone_status: DRAFT" in transcript
         assert "enabled_workers: 2" in transcript
         assert "providers: anthropic" in transcript
-        assert "permission_mode: STANDARD" in transcript
+        assert "permission_mode: PER_WORKER" in transcript
         assert "base_branch: main" in transcript
         assert "qa_commands: 0" in transcript
         assert "schema_version" not in transcript

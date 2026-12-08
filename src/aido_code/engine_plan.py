@@ -32,7 +32,6 @@ from __future__ import annotations
 import subprocess
 from pathlib import Path
 
-from orchestrator.execution_policy import ExecutionPermissionMode
 from orchestrator.project_config import (
     SUPPORTED_SCHEMA_VERSION,
     ExecutionConfig,
@@ -148,7 +147,9 @@ def build_engine_plan(
         workspace=manifest.project.workspace,
         state_dir=_default_state_dir(manifest.project.id),
     )
-    execution = ExecutionConfig(permission_mode=ExecutionPermissionMode.STANDARD)
+    # The engine owns the effective permission policy (project restriction, worker
+    # declaration, default STANDARD); the frontend states none and chooses nothing.
+    execution = ExecutionConfig(permission_mode=None)
     git = GitConfig(base_branch=_GIT_BASE_BRANCH)
     mvp = MVPConfig(
         id=milestone.id,

@@ -269,12 +269,14 @@ class _OfflineAdapter(ProviderAdapter):
         )
 
 
-def _select_development_pair(registry, *, ollama_available: bool = True) -> tuple[str, str]:
+def _select_development_pair(
+    registry, *, ollama_available: bool = True, installed: str = '{"models":[{"name":"qwen3.5:9b"},{"name":"qwen3.5:4b"}]}',
+) -> tuple[str, str]:
     async def get_local_inventory(url: str, timeout: float) -> tuple[int, bytes]:
         if not ollama_available:
             return 503, b""
         if url.endswith("/api/tags"):
-            return 200, b'{"models":[{"name":"qwen3.5:9b"}]}'
+            return 200, installed.encode()
         assert url.endswith("/api/ps")
         return 200, b'{"models":[]}'
 
@@ -323,11 +325,11 @@ def test_bmax_example_loads_through_global_override_with_cloud_fallback(
     }
     assert by_id["qwen_developer"].priority > max(w.priority for w in default.all_workers())
     assert by_id["qwen_reviewer"].priority > max(w.priority for w in default.all_workers())
-    for worker_id in ("qwen_developer", "qwen_reviewer"):
+    for worker_id, model in (("qwen_developer", "qwen3.5:9b"), ("qwen_reviewer", "qwen3.5:4b")):
         worker = by_id[worker_id]
         assert worker.enabled and worker.backend == "codex"
         assert worker.capabilities == frozenset({"development"})
-        assert worker.profile().model == "qwen3.5:9b"
+        assert worker.profile().model == model  # two distinct models: independent review
         assert worker.profile().reasoning_effort is None
 
 
@@ -336,6 +338,15 @@ def test_bmax_preference_selects_distinct_qwen_workers_before_available_cloud() 
 
     registry = WorkerRegistry.load(_BMAX_EXAMPLE)
     assert _select_development_pair(registry) == ("qwen_developer", "qwen_reviewer")
+
+
+def test_bmax_same_local_model_never_reviews_itself_so_the_reviewer_is_cloud() -> None:
+    from orchestrator.worker_registry import WorkerRegistry
+
+    registry = WorkerRegistry.load(_BMAX_EXAMPLE)
+    author, reviewer = _select_development_pair(registry, installed='{"models":[{"name":"qwen3.5:9b"}]}')
+    assert author == "qwen_developer" and reviewer != "qwen_reviewer"
+    assert not reviewer.startswith("qwen")
 
 
 def test_bmax_unavailable_ollama_falls_back_to_cloud() -> None:

@@ -42,22 +42,22 @@ line interface and output.
 
 AIDO Code and its engine are published as GitHub Releases, not on PyPI.
 Python 3.14 is the supported interpreter for this checkout. To install the
-released v0.2.9 frontend and v0.2.12 engine in a fresh environment:
+released v0.2.10 frontend and v0.2.13 engine in a fresh environment:
 
 ```bash
 python3.14 -m venv .venv
 . .venv/bin/activate
 pip install \
-  https://github.com/yannickameur/ai-dev-orchestrator/releases/download/v0.2.12/ai_dev_orchestrator-0.2.12-py3-none-any.whl \
-  https://github.com/yannickameur/aido-code/releases/download/v0.2.9/aido_code-0.2.9-py3-none-any.whl
+  https://github.com/yannickameur/ai-dev-orchestrator/releases/download/v0.2.13/ai_dev_orchestrator-0.2.13-py3-none-any.whl \
+  https://github.com/yannickameur/aido-code/releases/download/v0.2.10/aido_code-0.2.10-py3-none-any.whl
 ```
 
 For rollback, keep the previous AIDO environment and restore its
 launcher and compatible global worker registry together; do not downgrade
 packages in the new environment. See [BMAX deployment and rollback](docs/BMAX_DEPLOYMENT.md).
 
-This checkout targets AIDO Code v0.2.9 and requires
-`ai-dev-orchestrator>=0.2.12,<0.3`. No sibling checkout
+This checkout targets AIDO Code v0.2.10 and requires
+`ai-dev-orchestrator>=0.2.13,<0.3`. No sibling checkout
 and no manual worker configuration are needed: AIDO Code resolves its own
 global worker pool (see "Workers" below). For development, clone this
 repository and install it editable next to an engine checkout

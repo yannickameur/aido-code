@@ -298,5 +298,7 @@ workers:
     profiles:
       standard:
         quality_tier: STANDARD
-        model: qwen3.5:9b
+        # A reviewer must run another model than the author; a model that is not installed locally
+        # leaves this worker out of the selection (no independent review is ever faked).
+        model: qwen3.5:4b
         cost_rank: 0

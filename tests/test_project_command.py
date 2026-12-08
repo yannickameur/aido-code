@@ -126,6 +126,7 @@ UNLAUNCHABLE_PROFILE_OVERRIDE = dedent(
         enabled: true
         provider: nvidia
         backend: opencode
+        permission_mode: unrestricted
         capabilities: [development]
         profiles:
           standard:
@@ -153,6 +154,22 @@ class TestValidateRefusesUnlaunchableProfiles:
         assert entrypoint.main(["validate"]) != 0
         err = capsys.readouterr().err
         assert "vivi" in err and "reasoning_effort" in err
+
+    def test_opencode_worker_without_declared_permission_is_refused_without_traceback(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str],
+    ) -> None:
+        target = _init(tmp_path)
+        override = tmp_path / "xdg" / "aido" / "workers.yaml"
+        override.parent.mkdir(parents=True)
+        override.write_text(
+            UNLAUNCHABLE_PROFILE_OVERRIDE.replace("permission_mode: unrestricted", "").replace("reasoning_effort: high", "")
+        )
+        monkeypatch.setenv("XDG_CONFIG_HOME", str(override.parent.parent))
+        monkeypatch.chdir(target)
+
+        assert entrypoint.main(["validate"]) != 0
+        err = capsys.readouterr().err
+        assert "vivi" in err and "standard" in err and "Traceback" not in err
 
     def test_same_profile_without_the_option_validates(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str],

@@ -12,6 +12,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from textwrap import dedent
 
+import pytest
 from orchestrator.providers.adapter import ProviderAdapter
 from orchestrator.providers.contracts import (
     ProviderAvailability,
@@ -24,6 +25,12 @@ from orchestrator.providers.contracts import (
 from aido_code.engine_client import EngineClient
 
 UTC_T0 = datetime(2026, 9, 21, 10, 0, tzinfo=timezone.utc)
+
+@pytest.fixture(autouse=True)
+def _isolated_operator_config(tmp_path_factory, monkeypatch):
+    """Never read the developer's real ~/.config/aido/workers.yaml in a test."""
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path_factory.mktemp("xdg-empty")))
+
 
 REGISTRY_TWO_WORKERS = dedent(
     """
@@ -41,7 +48,7 @@ REGISTRY_TWO_WORKERS = dedent(
         backend: claude_code
         capabilities: [development]
         profiles:
-          standard: {quality_tier: STANDARD, model: sonnet}
+          standard: {quality_tier: STANDARD, model: opus}
     """
 )
 
