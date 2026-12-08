@@ -19,6 +19,9 @@ import pytest
 
 from orchestrator.execution_policy import ExecutionPermissionMode
 from orchestrator.project_config import ProjectConfig
+from orchestrator.qa_protection import (
+    capture_protected_test_baseline, compare_protected_test_baseline, has_unauthorized_change,
+)
 from orchestrator.validation import ValidationKind
 from orchestrator.worker_registry import WorkerRegistry
 
@@ -261,3 +264,92 @@ class TestStateDirNonRegression:
         assert config.project.state_dir == (
             fake_home / ".local" / "state" / "ai-dev-orchestrator" / "projects" / "aido-code"
         )
+
+
+@pytest.mark.parametrize("scope", ["backend", "frontend", None])
+def test_instruction_scope_reaches_engine_work_item(tmp_path: Path, scope: str | None) -> None:
+    manifest_path = _make_project(tmp_path)
+    if scope is not None:
+        roadmap_path = manifest_path.parent / "ROADMAP.md"
+        roadmap_path.write_text(
+            roadmap_path.read_text().replace(
+                "Capabilities: development\n",
+                f"Capabilities: development\nInstruction scope: {scope}\n",
+            )
+        )
+
+    assert _build_plan(manifest_path).work_items[0].instruction_scope == scope
+
+
+def test_protected_tests_reach_qa_protected_paths(tmp_path: Path) -> None:
+    manifest_path = _make_project(tmp_path)
+    roadmap_path = manifest_path.parent / "ROADMAP.md"
+    text = roadmap_path.read_text()
+    marker = "### WorkItems"
+    roadmap_path.write_text(
+        text.replace(marker, "### Protected tests\n\n- tests/test_a.py\n- tests/test_b.py\n\n" + marker, 1)
+    )
+
+    assert _build_plan(manifest_path).qa_protected_paths == ("tests/test_a.py", "tests/test_b.py")
+
+
+def test_only_declared_tests_affect_existing_protection_verdict(tmp_path: Path) -> None:
+    manifest_path = _make_project(tmp_path)
+    workspace = manifest_path.parent
+    tests_dir = workspace / "tests"
+    tests_dir.mkdir()
+    protected = tests_dir / "test_a.py"
+    unprotected = tests_dir / "test_b.py"
+    protected.write_text("assert True\n")
+    unprotected.write_text("assert True\n")
+    roadmap_path = workspace / "ROADMAP.md"
+    roadmap_path.write_text(roadmap_path.read_text().replace(
+        "### WorkItems", "### Protected tests\n\n- tests/test_a.py\n\n### WorkItems", 1,
+    ))
+    paths = _build_plan(manifest_path).qa_protected_paths
+    baseline = capture_protected_test_baseline(workspace, paths, base_sha="base")
+
+    unprotected.write_text("assert False\n")
+    assert not has_unauthorized_change(compare_protected_test_baseline(baseline, workspace))
+    protected.write_text("assert False\n")
+    assert has_unauthorized_change(compare_protected_test_baseline(baseline, workspace))
+
+
+def test_no_protected_tests_declaration_keeps_historical_empty(tmp_path: Path) -> None:
+    assert _build_plan(_make_project(tmp_path)).qa_protected_paths == ()
+
+
+@pytest.mark.parametrize("escape", [False, True])
+def test_directory_or_symlink_escape_cannot_be_protected(tmp_path: Path, escape: bool) -> None:
+    from aido_code.engine_plan import EnginePlanError
+
+    manifest_path = _make_project(tmp_path)
+    workspace = manifest_path.parent
+    target = workspace / "tests"
+    if escape:
+        outside = tmp_path / "outside.py"
+        outside.write_text("assert True\n")
+        target.symlink_to(outside)
+    else:
+        target.mkdir()
+    roadmap_path = workspace / "ROADMAP.md"
+    roadmap_path.write_text(roadmap_path.read_text().replace(
+        "### WorkItems", "### Protected tests\n\n- tests\n\n### WorkItems", 1,
+    ))
+
+    with pytest.raises(EnginePlanError, match="protected test path"):
+        _build_plan(manifest_path)
+
+
+@pytest.mark.parametrize("bad", ["/etc/x", "../x", "a/../b", "a.py\n- a.py", ".", "./a.py", "a//b.py", "a/", "C:/a.py", "a\0.py"])
+def test_invalid_protected_tests_fail_closed(tmp_path: Path, bad: str) -> None:
+    from aido_code.roadmap import InvalidRoadmapError
+
+    manifest_path = _make_project(tmp_path)
+    roadmap_path = manifest_path.parent / "ROADMAP.md"
+    marker = "### WorkItems"
+    roadmap_path.write_text(
+        roadmap_path.read_text().replace(marker, f"### Protected tests\n\n- {bad}\n\n" + marker, 1)
+    )
+    with pytest.raises(InvalidRoadmapError):
+        parse_roadmap(roadmap_path)

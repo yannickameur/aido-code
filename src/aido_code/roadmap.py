@@ -30,7 +30,7 @@ from __future__ import annotations
 import json
 import math
 import re
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 from typing import Sequence
 
 __all__ = [
@@ -71,7 +71,7 @@ _KNOWN_VALIDATION_KINDS = frozenset(
 )
 
 _MILESTONE_SUBSECTION_TITLES = frozenset(
-    {"ID", "Objective", "Acceptance criteria", "WorkItems", "QA", "Out of scope"}
+    {"ID", "Objective", "Acceptance criteria", "WorkItems", "QA", "Protected tests", "Out of scope"}
 )
 
 
@@ -87,17 +87,19 @@ class InvalidRoadmapError(RoadmapError):
 
 
 class WorkItemSpec:
-    __slots__ = ("id", "title", "dependencies", "capabilities", "acceptance_criteria")
+    __slots__ = ("id", "title", "dependencies", "capabilities", "acceptance_criteria", "instruction_scope")
 
     def __init__(
         self, *, id: str, title: str, dependencies: tuple[str, ...],
         capabilities: tuple[str, ...], acceptance_criteria: tuple[str, ...],
+        instruction_scope: str | None = None,
     ) -> None:
         self.id = id
         self.title = title
         self.dependencies = dependencies
         self.capabilities = capabilities
         self.acceptance_criteria = acceptance_criteria
+        self.instruction_scope = instruction_scope
 
 
 class QACommandSpec:
@@ -118,14 +120,16 @@ class QACommandSpec:
 class CurrentMilestone:
     __slots__ = (
         "status", "id", "objective", "acceptance_criteria",
-        "work_items", "qa_commands", "out_of_scope",
+        "work_items", "qa_commands", "out_of_scope", "protected_test_paths",
     )
 
     def __init__(
         self, *, status: str, id: str, objective: str, acceptance_criteria: tuple[str, ...],
         work_items: tuple[WorkItemSpec, ...], qa_commands: tuple[QACommandSpec, ...],
         out_of_scope: tuple[str, ...],
+        protected_test_paths: tuple[str, ...] = (),
     ) -> None:
+        self.protected_test_paths = protected_test_paths
         self.status = status
         self.id = id
         self.objective = objective
@@ -286,14 +290,15 @@ def _parse_dependencies_value(raw: str, *, item_id: str) -> tuple[str, ...]:
 
 def _parse_work_item_body(
     lines: list[str], *, item_id: str,
-) -> tuple[tuple[str, ...], tuple[str, ...], tuple[str, ...]]:
+) -> tuple[tuple[str, ...], tuple[str, ...], tuple[str, ...], str | None]:
     non_blank_lines = _non_blank(lines)
     if len(non_blank_lines) < 3:
         raise InvalidRoadmapError(
             f"WorkItem {item_id!r}: body must contain 'Dependencies:', 'Capabilities:', and "
             "'Acceptance criteria:' lines, in that order"
         )
-    dependencies_line, capabilities_line, acceptance_label, *bullet_lines = non_blank_lines
+    dependencies_line = non_blank_lines[0]
+    capabilities_line = non_blank_lines[1]
 
     dependencies_match = re.match(r"^Dependencies:\s*(.*)$", dependencies_line)
     if dependencies_match is None:
@@ -309,14 +314,39 @@ def _parse_work_item_body(
         )
     capabilities = _parse_comma_list(capabilities_match.group(1), field=f"WorkItem {item_id!r} 'Capabilities:'")
 
+    # Optional 'Instruction scope:' line, accepted only after 'Capabilities:'.
+    instruction_scope: str | None = None
+    scope_index: int | None = None
+    if len(non_blank_lines) >= 4 and non_blank_lines[2].startswith("Instruction scope:"):
+        scope_index = 2
+        scope_match = re.match(r"^Instruction scope:\s*(.*)$", non_blank_lines[2])
+        if scope_match is None:
+            raise InvalidRoadmapError(
+                f"WorkItem {item_id!r}: malformed 'Instruction scope:' line, got {non_blank_lines[2]!r}"
+            )
+        raw_scope = scope_match.group(1).strip()
+        if raw_scope not in ("backend", "frontend"):
+            raise InvalidRoadmapError(
+                f"WorkItem {item_id!r}: 'Instruction scope:' must be 'backend' or 'frontend', got {raw_scope!r}"
+            )
+        instruction_scope = raw_scope
+
+    # 'Acceptance criteria:' must follow 'Capabilities:' (or the optional scope line).
+    acceptance_start = (scope_index + 1) if scope_index is not None else 2
+    if acceptance_start >= len(non_blank_lines):
+        raise InvalidRoadmapError(
+            f"WorkItem {item_id!r}: expected 'Acceptance criteria:' after 'Capabilities:'"
+        )
+    acceptance_label = non_blank_lines[acceptance_start]
     if acceptance_label != "Acceptance criteria:":
         raise InvalidRoadmapError(
-            f"WorkItem {item_id!r}: expected 'Acceptance criteria:' as the third body line, got {acceptance_label!r}"
+            f"WorkItem {item_id!r}: expected 'Acceptance criteria:' as the next body line, got {acceptance_label!r}"
         )
     capabilities_index = lines.index(capabilities_line)
     acceptance_index = lines.index(acceptance_label, capabilities_index + 1)
     if not any(not line.strip() for line in lines[capabilities_index + 1 : acceptance_index]):
         raise InvalidRoadmapError(f"WorkItem {item_id!r}: expected a blank line before 'Acceptance criteria:'")
+    bullet_lines = non_blank_lines[acceptance_start + 1 :]
     if not bullet_lines:
         raise InvalidRoadmapError(
             f"WorkItem {item_id!r}: 'Acceptance criteria:' must have at least one '- ' bullet"
@@ -326,7 +356,7 @@ def _parse_work_item_body(
         for line in bullet_lines
     )
 
-    return dependencies, capabilities, acceptance_criteria
+    return dependencies, capabilities, acceptance_criteria, instruction_scope
 
 
 def _detect_dependency_cycle(items: Sequence[WorkItemSpec]) -> None:
@@ -370,11 +400,14 @@ def _parse_work_items(lines: list[str]) -> tuple[WorkItemSpec, ...]:
         if item_id in seen_ids:
             raise InvalidRoadmapError(f"duplicate WorkItem id {item_id!r}")
         seen_ids.add(item_id)
-        dependencies, capabilities, acceptance_criteria = _parse_work_item_body(content, item_id=item_id)
+        dependencies, capabilities, acceptance_criteria, instruction_scope = _parse_work_item_body(
+            content, item_id=item_id
+        )
         items.append(
             WorkItemSpec(
                 id=item_id, title=title, dependencies=dependencies,
                 capabilities=capabilities, acceptance_criteria=acceptance_criteria,
+                instruction_scope=instruction_scope,
             )
         )
 
@@ -475,6 +508,28 @@ def _parse_qa_commands(lines: list[str]) -> tuple[QACommandSpec, ...]:
     return tuple(commands)
 
 
+def _parse_protected_paths(lines: list[str]) -> tuple[str, ...]:
+    """Explicitly approved test paths: workspace-relative, no '..', no duplicates."""
+    paths = _parse_bullets(lines, context="'### Protected tests'")
+    seen: set[str] = set()
+    for path in paths:
+        parts = path.split("/")
+        if (
+            path.startswith(("/", "\\"))
+            or PureWindowsPath(path).drive
+            or "\\" in path
+            or "\0" in path
+            or any(part in ("", ".", "..") for part in parts)
+        ):
+            raise InvalidRoadmapError(
+                f"'### Protected tests': path must be workspace-relative without empty, '.' or '..' segments, got {path!r}"
+            )
+        if path in seen:
+            raise InvalidRoadmapError(f"'### Protected tests': duplicate path {path!r}")
+        seen.add(path)
+    return paths
+
+
 def _parse_current_milestone(lines: list[str]) -> CurrentMilestone:
     status, status_index = _parse_status_line(lines)
     remainder = lines[status_index + 1 :]
@@ -502,6 +557,11 @@ def _parse_current_milestone(lines: list[str]) -> CurrentMilestone:
     qa_content = _optional_single_section(sections, "QA")
     qa_commands = _parse_qa_commands(qa_content) if qa_content is not None else ()
 
+    protected_content = _optional_single_section(sections, "Protected tests")
+    protected_test_paths = (
+        _parse_protected_paths(protected_content) if protected_content is not None else ()
+    )
+
     out_of_scope_content = _optional_single_section(sections, "Out of scope")
     out_of_scope = (
         _parse_bullets(out_of_scope_content, context="'### Out of scope'")
@@ -511,6 +571,7 @@ def _parse_current_milestone(lines: list[str]) -> CurrentMilestone:
     return CurrentMilestone(
         status=status, id=milestone_id, objective=objective, acceptance_criteria=acceptance_criteria,
         work_items=work_items, qa_commands=qa_commands, out_of_scope=out_of_scope,
+        protected_test_paths=protected_test_paths,
     )
 
 
