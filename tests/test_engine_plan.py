@@ -17,7 +17,6 @@ from textwrap import dedent
 
 import pytest
 
-from orchestrator.execution_policy import ExecutionPermissionMode
 from orchestrator.project_config import ProjectConfig
 from orchestrator.qa_protection import (
     capture_protected_test_baseline, compare_protected_test_baseline, has_unauthorized_change,
@@ -157,7 +156,7 @@ class TestFieldMapping:
         assert config.project.state_dir == (
             Path.home() / ".local" / "state" / "ai-dev-orchestrator" / "projects" / "myproject"
         )
-        assert config.execution.permission_mode == ExecutionPermissionMode.STANDARD
+        assert config.execution.permission_mode is None  # the engine owns the effective policy
         assert config.git.base_branch == "main"
         assert config.mvp.id == "m1"
         assert config.mvp.objective == resolved.mvp_objective
@@ -213,7 +212,7 @@ class TestWorkerRegistryInjectionReachesEngine:
         assert snapshot.mvp_id == "m1"
         assert snapshot.enabled_worker_count == 2
         assert snapshot.providers == ("anthropic",)
-        assert snapshot.permission_mode == "standard"
+        assert snapshot.permission_mode == "per_worker"
         assert snapshot.base_branch == "main"
 
 
