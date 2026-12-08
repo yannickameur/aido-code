@@ -182,93 +182,34 @@ M4 criteria below retain the historical baseline used by persisted state.
 Follow [issue #23](https://github.com/yannickameur/aido-code/issues/23) for
 the release gate.
 
+## Routage dynamique — APPROUVÉ, en attente de clôture du cycle 1
+
+Clôturer #77 et #27 avant WI-ROUTING-01, puis WI-ROUTING-02 côté moteur.
+Pour la recette frontend de WI-ROUTING-02, réutiliser l’affichage de #27
+pour distinguer fournisseur joignable, modèle installé et profil éligible.
+Afficher les refus mémoire, contexte ou qualification, les données inconnues
+et le repli lorsque le moteur les fournit. La réserve et la qualification
+relèvent du moteur. Vérifier les affichages sans sonde et préserver
+stdout, stderr et les codes de sortie de `aido -p`.
+
+## Consignes multi-rôles — APPROUVÉ POUR RÉALISATION
+
+Le cycle est approuvé pour le WorkItem Flow. L’activation utilise des
+checkouts de réalisation séparés, un contrôleur stable et des jalons propres.
+Le jalon courant de ce checkout reste le contrat actif.
+
+Le dossier `docs/MULTI_ROLE_GUIDANCE.md` du moteur décrit le contrat.
+
+| WorkItem proposé | Dépendances | Critères d’acceptation |
+|---|---|---|
+| WI-ROLES-02 — Transport du périmètre de consignes | Contrat moteur de WI-ROLES-01 disponible dans l’environnement de test | Parser `Instruction scope:` et transmettre la valeur optionnelle au moteur. Tester les deux valeurs, le champ absent et les entrées invalides. Garder les sorties normales et la sélection côté moteur. |
+| WI-ROLES-03 — Déclaration des tests protégés | WI-ROLES-02 | Acheminer les chemins de tests explicitement approuvés du jalon vers `ProjectConfig.qa_protected_paths`. Réutiliser la baseline et le verdict existants. Tester le chemin moderne et le comportement historique sans déclaration. Ne protéger que les chemins déclarés. |
+
+AIDO Code charge et valide la roadmap puis transmet le plan. Le moteur
+sélectionne les consignes, contrôle les permissions et produit les preuves.
+La qualification finale du pilote relève de WI-ROLES-04 côté moteur.
+
 ## Current milestone
-
-Status: APPROVED
-
-### ID
-
-kiro-frontend-qualification
-
-### Objective
-
-Qualify the shipped AIDO Code Kiro configuration against the exact integrated engine and prepare the compatible 0.2.6 release. WI-KIRO-03 and the engine's WI-KIRO-04 are prerequisites.
-
-### Acceptance criteria
-
-- The AIDO Code packaged registry and examples mirror the eight observed profile model IDs, the default Qwen profile and the complex-only Sonnet 4.5 profile in the reviewed engine.
-- AIDO Code continues to hand off routing and the quota decisions to the engine.
-
-### WorkItems
-
-#### WI-KIRO-04B — Qualify the combined AIDO Code release candidate
-
-Dependencies: none
-Capabilities: development
-
-Acceptance criteria:
-
-- Keep Kiro opt-in and its one identity. Synchronize its packaged registry and examples with the engine profile catalogue, including the native Sonnet 4.5 identifier and all eight model choices. Match the engine's typed task override if the governed engine WI-KIRO-04 extends that contract.
-- Verify status and model configuration with offline tests using the existing engine boundary and preserve compatibility for projects without Kiro.
-- Prepare AIDO Code 0.2.6 and its narrowly compatible engine dependency, packaging fixtures and installation instructions. Pin CI to the approved engine GitHub archive SHA `27be617b201f65a42df9c883fd259ff595793ee3` used by QA. The operator publishes the engine branch before opening the frontend PR. Do not fetch unavailable unpublished sources in offline QA, install tools, publish, push, or change running services.
-
-### QA
-
-#### QA-KIRO-FRONTEND-RELEASE — Full offline AIDO Code suite
-
-Kind: unit_test
-Required: true
-Timeout: 600
-Argv: [".venv/bin/python", "-m", "pytest", "-q", "-p", "no:cacheprovider"]
-
-### Out of scope
-
-- Paid spending, parallel routing, automatic model installs, direct SQLite modifications and deployed runtime changes by workers.
-
-## Archived milestone Kiro frontend
-
-Status: APPROVED
-
-### ID
-
-kiro-frontend
-
-### Objective
-
-Expose the Kiro worker through the existing AIDO Code frontend. See issue #30. The integrated engine contract from WI-KIRO-01, WI-KIRO-02 and WI-KIRO-05 is a prerequisite for launching this milestone.
-
-### Acceptance criteria
-
-- Use the existing engine client, registry, typed manifest and status/rendering paths. The engine selects workers and profiles, governs execution and determines quota and eligibility.
-- Preserve old configs, CLI/sysout protocols, and current behavior for projects that do not opt into Kiro.
-
-### WorkItems
-
-#### WI-KIRO-03 — Surface Kiro through the existing AIDO Code seams
-
-Dependencies: none
-Capabilities: development
-
-Acceptance criteria:
-
-- Use the same `kiro` identity and registry/profile schema from the integrated engine. Make Kiro available in the existing worker and plan interfaces and show selection, model, quota/credit availability, status, history and benchmark fields only as returned by the engine. Show days remaining and remaining daily credits or unknown when the engine returns them. Preserve the month-reset and pace-deferral diagnostics, without computing budgets in the frontend. Keep unknown data explicit. Do not fork routing, benchmarks, UI or observability.
-- Where configuration must expose explicit model override or explicit permission for Kiro's local YOLO launch, reuse existing typed engine contract and keep the standard default. Never silently enable unrestricted permissions and do not assume working directories are isolation. Support old versions where the new feature is absent by preserving old output and a clear compatibility diagnostic when explicitly requested.
-- Use offline fixtures and test normal `validate`, `status`, one-shot output, role/profile data, failures, default behaviour and integrated plan. Run focused tests using `.venv/bin/python`, existing worker identity and normal governance. No nested AIDO, live Kiro, installations, pushes or production changes. Update docs or examples as needed, and avoid pinning an unpublished commit or local path in product dependencies.
-
-### QA
-
-#### QA-KIRO-CLI — Full offline AIDO Code suite
-
-Kind: unit_test
-Required: true
-Timeout: 600
-Argv: [".venv/bin/python", "-m", "pytest", "-q", "-p", "no:cacheprovider"]
-
-### Out of scope
-
-- Direct account changes, new provider probes in the frontend, new routing logic, live deployment by workers and alternate validation layers.
-
-## Archived milestone M4
 
 Status: APPROVED
 
@@ -329,6 +270,29 @@ Acceptance criteria:
 - Test `0`, `1`, `2`, `3` and `130`, including all-completed with zero new work, `NOT_INITIALIZED`, a successful status read showing `waiting`, real `WAITING` from a scripted offline fixture, mixed waiting/failed and waiting/blocked, terminal failure, QA/Git refusal, cycle exhaustion, `recovery_required`, empty or unknown result, and interruption during stdin read or run.
 - Use disposable Git repositories, isolated state and existing provider and subprocess doubles. Exercise DEV A, a different DEV B, required QA bound to the reviewed SHA and the governed merge. A failing QA or Git gate must prevent delivery and a success exit. Verify interrupt/recovery through the same engine entry point.
 - Update `docs/CLI_SPEC.md` and run the full offline suite. Keep regression coverage for `init`, `validate`, `status [--probe]`, `run`, `version`/`v`, `resume`, `--continue`/`-c`, the default REPL/Textual path and existing aliases. Use the existing Python 3.10 and 3.12 CI matrix with the released v0.2.2 engine.
+
+#### WI-ROLES-02 — Transport du périmètre de consignes
+
+Dependencies: none
+Capabilities: development
+
+Acceptance criteria:
+
+- Parser `Instruction scope:` et transmettre la valeur optionnelle au moteur.
+- Tester les deux valeurs, le champ absent et les entrées invalides.
+- Garder les sorties normales et la sélection côté moteur.
+
+#### WI-ROLES-03 — Déclaration des tests protégés
+
+Dependencies: WI-ROLES-02
+Capabilities: development
+
+Acceptance criteria:
+
+- Acheminer les chemins de tests explicitement approuvés du jalon vers `ProjectConfig.qa_protected_paths`.
+- Réutiliser la baseline et le verdict existants.
+- Tester le chemin moderne et le comportement historique sans déclaration.
+- Ne protéger que les chemins déclarés.
 
 ### QA
 

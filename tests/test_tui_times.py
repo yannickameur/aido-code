@@ -115,13 +115,6 @@ def test_english_table(tmp_path, monkeypatch):
     assert "Total AI | Unknown" in table
 
 
-def test_kiro_execution_time_appears_only_when_engine_reports_it():
-    without = format_execution_times(_snap([], None), "m3.4", "en")
-    with_kiro = format_execution_times(_snap([ProviderExecutionTime("kiro", 42.0, 1, 0)], 42.0), "m3.4", "en")
-    assert "Kiro" not in without
-    assert "Kiro" in with_kiro and "42 s" in with_kiro
-
-
 def test_table_after_ctrl_c_when_engine_thread_ends(tmp_path, monkeypatch):
     started = threading.Event()
 

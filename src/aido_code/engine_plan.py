@@ -30,7 +30,6 @@ function and this path never calls ``.load()``).
 from __future__ import annotations
 
 import subprocess
-import inspect
 from pathlib import Path
 
 from orchestrator.execution_policy import ExecutionPermissionMode
@@ -111,6 +110,7 @@ def _build_work_item(spec: WorkItemSpec) -> WorkItemConfig:
         required_capabilities=spec.capabilities,
         dependencies=spec.dependencies,
         acceptance_criteria=spec.acceptance_criteria,
+        instruction_scope=spec.instruction_scope,
     )
 
 
@@ -137,25 +137,18 @@ def build_engine_plan(
     _ensure_git_workspace(manifest.project.workspace)
 
     milestone = roadmap.milestone
+    workspace = manifest.project.workspace.resolve()
+    for path in milestone.protected_test_paths:
+        candidate = (workspace / path).resolve()
+        if not candidate.is_relative_to(workspace) or candidate.is_dir():
+            raise EnginePlanError(f"protected test path {path!r} must resolve to a file inside the workspace")
     project = ProjectIdentity(
         id=manifest.project.id,
         name=manifest.project.name,
         workspace=manifest.project.workspace,
         state_dir=_default_state_dir(manifest.project.id),
     )
-    settings = dict(manifest.execution)
-    requested = set(settings) - {"permission_mode"}
-    supported = set(inspect.signature(ExecutionConfig).parameters)
-    if requested - supported:
-        raise EnginePlanError(
-            "installed ai-dev-orchestrator lacks requested Kiro execution settings: "
-            + ", ".join(sorted(requested - supported)) + ". Upgrade ai-dev-orchestrator."
-        )
-    mode = settings.pop("permission_mode", "standard")
-    for key in ("kiro_model_catalogue", "kiro_credit_bounds"):
-        if key in settings:
-            settings[key] = tuple(settings[key])
-    execution = ExecutionConfig(permission_mode=ExecutionPermissionMode(mode), **settings)
+    execution = ExecutionConfig(permission_mode=ExecutionPermissionMode.STANDARD)
     git = GitConfig(base_branch=_GIT_BASE_BRANCH)
     mvp = MVPConfig(
         id=milestone.id,
@@ -174,6 +167,6 @@ def build_engine_plan(
         mvp=mvp,
         work_items=work_items,
         qa_commands=qa_commands,
-        qa_protected_paths=(),
+        qa_protected_paths=milestone.protected_test_paths,
         source_path=roadmap.source_path,
     )

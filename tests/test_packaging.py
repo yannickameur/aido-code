@@ -18,13 +18,12 @@ with (Path(__file__).resolve().parent.parent / "pyproject.toml").open("rb") as p
 
 
 def test_package_version_and_python_requirement() -> None:
-    assert PROJECT_METADATA["version"] == "0.2.6"
     assert aido_code.__version__ == PROJECT_METADATA["version"]
     assert PROJECT_METADATA["requires-python"] == ">=3.14,<3.15"
 
 
-def test_depends_on_the_compatible_engine() -> None:
+def test_depends_on_the_released_engine() -> None:
     requirements = map(Requirement, PROJECT_METADATA["dependencies"])
     dependencies = {requirement.name: requirement.specifier for requirement in requirements}
     assert "orchestrator" not in dependencies
-    assert dependencies["ai-dev-orchestrator"] == ">=0.2.6,<0.2.7"
+    assert dependencies["ai-dev-orchestrator"] == ">=0.2.11,<0.3"

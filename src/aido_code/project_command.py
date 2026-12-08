@@ -13,13 +13,11 @@ exact path — none of them re-implements or parallels it.
 
 from __future__ import annotations
 
-import inspect
 from dataclasses import dataclass
 from pathlib import Path
 
 from orchestrator.worker_registry import WorkerRegistry
 
-from aido_code import engine_plan
 from aido_code.project_manifest import ProjectManifest, load_project_manifest
 from aido_code.project_resources import ResolvedProjectResources, resolve_project_resources
 from aido_code.roadmap import RoadmapDocument, parse_roadmap
@@ -49,9 +47,6 @@ def load_project_command_context(manifest_path: str | Path = "aido.yaml") -> Pro
     roadmap = parse_roadmap(manifest.roadmap)
     resources = resolve_project_resources(manifest, roadmap)
     worker_registry = load_worker_registry()
-    if (any(worker.provider == "kiro" for worker in worker_registry.enabled_workers())
-            and "kiro_cli" not in inspect.signature(engine_plan.ExecutionConfig).parameters):
-        raise engine_plan.EnginePlanError("installed ai-dev-orchestrator lacks Kiro support. Upgrade ai-dev-orchestrator.")
     return ProjectCommandContext(
         manifest=manifest, roadmap=roadmap, resources=resources, worker_registry=worker_registry,
     )

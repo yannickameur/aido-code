@@ -44,7 +44,7 @@ _KINDS = {
 }
 _SGR = re.compile(r"\x1b\[[0-9;:]*m")
 _EVENT_HISTORY_LIMIT = 2000
-_PROVIDER_LABELS = {"anthropic": "Claude", "openai": "Codex", "mistral": "Mistral", "gravity": "Gravity", "kiro": "Kiro"}
+_PROVIDER_LABELS = {"anthropic": "Claude", "openai": "Codex", "mistral": "Mistral", "gravity": "Gravity"}
 _FIVE_HOUR = ("five_hour", "primary_5h")
 _SEVEN_DAY = ("seven_day", "secondary_7d")
 _DOUBLE_CTRL_C_SECONDS = 2.0
@@ -75,16 +75,6 @@ def format_quota_line(snapshot: object, lang: str) -> str:
     """One panel line from a ``ProviderSnapshot``; only its public facts."""
     provider = str(snapshot.provider)
     label = _PROVIDER_LABELS.get(provider, provider)
-    if provider == "kiro":
-        unknown = t("quota.unknown", lang)
-        days = getattr(snapshot, "days_remaining", None)
-        daily = getattr(snapshot, "daily_credit_remaining", None)
-        allowance = getattr(snapshot, "daily_credit_allowance", None)
-        reset = next((window.reset_at for window in snapshot.quota_windows if window.reset_at), None)
-        return (f"{label}: days remaining {days if days is not None else unknown} · "
-                f"daily credits remaining {daily if daily is not None else unknown}"
-                f"/{allowance if allowance is not None else unknown} · "
-                f"{_local_reset(reset, lang)} · {sanitize_for_terminal(snapshot.reason)}")
     if str(snapshot.reason).startswith("probe_error"):
         return f"{label}: {t('quota.not_available', lang)}"
     if not snapshot.quota_windows:
@@ -122,7 +112,7 @@ def _time_cell(seconds: float | None, executions: int | None, unknown: int, lang
 def format_execution_times(snapshot: object, milestone: str, lang: str) -> str:
     """Table from an engine ``ExecutionTimeSnapshot``; nothing is computed here."""
     by_provider = {str(p.provider): p for p in snapshot.providers}
-    order = [key for key in _PROVIDER_LABELS if key != "kiro" or key in by_provider]
+    order = list(_PROVIDER_LABELS)
     order += sorted(key for key in by_provider if key not in _PROVIDER_LABELS)
     rows = []
     for key in order:

@@ -71,9 +71,9 @@ initial_prompt: >
 ```
 
 **Allowed top-level keys, exhaustively**: `schema_version`, `project`
-(`id`/`name`/`workspace`), `roadmap`, `resources`, `initial_prompt`, `execution`. Any
+(`id`/`name`/`workspace`), `roadmap`, `resources`, `initial_prompt`. Any
 other top-level key — `workers`, `providers`, `models`, `mvp`,
-`work_items`, `qa`, `git`, or anything else — is rejected,
+`work_items`, `qa`, `execution`, `git`, or anything else — is rejected,
 fail-closed, before a single field is trusted (mirrors
 `ai-dev-orchestrator`'s own `project_config._reject_unknown_keys`
 pattern; WI-M1.4-02 reproduces the same fail-closed shape, never a
@@ -105,10 +105,10 @@ second, looser parser).
   cheap guard-rail, reproduced, not imported (this manifest is parsed
   entirely inside `aido_code`, before any `ProjectConfig` exists).
 
-`execution` is optional and passes validated Kiro settings to the engine's
-typed `ExecutionConfig`. Its permission mode defaults to `standard`; local
-YOLO requires explicit `unrestricted` plus `kiro_trust_all_tools: true`.
-`git.base_branch` remains engine-plan controlled.
+`aido.yaml` never contains `execution.permission_mode` or
+`git.base_branch` (dropped from the manifest, not just made optional —
+see §6 for where these now come from). A manifest with either key is
+rejected as an unknown field, exactly like `workers`/`mvp`/etc.
 
 ## 3. `ROADMAP.md` — the executable source of truth
 
@@ -222,6 +222,8 @@ Free text. Not parsed structurally.
     non-empty capability names (free-form strings, mirrors
     `ai-dev-orchestrator`'s own `required_capabilities`, e.g.
     `development`).
+  - An optional `Instruction scope:` line may follow `Capabilities:`;
+    its value must be `backend` or `frontend`.
   - Followed by a blank line, then `Acceptance criteria:` and at least
     one `- ` bullet (a WorkItem with zero acceptance criteria is a
     fail-closed error — this is the sole normative contract a real DEV
@@ -246,6 +248,7 @@ Free text. Not parsed structurally.
   with the stdlib `json` module, never a shell string, never a Python
   literal eval — malformed JSON, a non-array, or a non-string element
   all fail closed).
+- `### Protected tests`: optional, a list of `- ` workspace-relative test file paths (no absolute path, `.` or `..` segments, or duplicates) explicitly approved for QA protection. Existing directories and paths resolving outside the workspace are rejected before engine construction.
 - `### Out of scope`: optional, a list of `- ` bullets. Purely
   descriptive/documentation — never parsed into acceptance criteria,
   never fed to the engine plan (§6). Still structurally validated if
@@ -374,12 +377,12 @@ purpose):
 |---|---|
 | `project` (`ProjectIdentity`) | `id`/`name`/`workspace` from the manifest (§2); `state_dir` computed with the **same formula** `ai-dev-orchestrator`'s own `project_config._default_state_dir(project_id)` uses (`~/.local/state/ai-dev-orchestrator/projects/<project.id>/`) — same convention, same location, so a project already governed under M1-M1.3 is never orphaned or duplicated under M1.4 (this must be verified by an offline test with a fixed, fake `HOME`) |
 | `workers_registry_path` | always `None` — never set, never derived from anything in the manifest |
-| `execution` (`ExecutionConfig`) | Optional validated manifest settings; `permission_mode=ExecutionPermissionMode.STANDARD` and Kiro trust disabled by default. Explicit Kiro settings use the engine's typed constructor. |
+| `execution` (`ExecutionConfig`) | `permission_mode=ExecutionPermissionMode.STANDARD` — an explicit, documented default (the manifest carries no `execution:` section at all, §2); `unrestricted` is out of scope for M1.4 (no per-project override mechanism yet — a real, separate, explicitly-voted future increment if ever needed, never invented here) |
 | `git` (`GitConfig`) | `base_branch="main"` — the same default `ProjectConfig.load()` already uses when a legacy `aido.yaml`'s own `git:` section is omitted |
 | `mvp` (`MVPConfig`) | `id=<ROADMAP.md's Current milestone ### ID, verbatim>`; `objective=<the combined template from §5>`; `acceptance_criteria=<Current milestone's own ### Acceptance criteria bullets, verbatim, never merged with WorkItem-level criteria>` |
-| `work_items` (`tuple[WorkItemConfig, ...]`) | one `WorkItemConfig` per parsed WorkItem (§3.1), fields copied verbatim (`id`, `title`, `required_capabilities` from `Capabilities:`, `dependencies` from `Dependencies:`, `acceptance_criteria` from its own bullets) |
+| `work_items` (`tuple[WorkItemConfig, ...]`) | one `WorkItemConfig` per parsed WorkItem (§3.1), fields copied verbatim (`id`, `title`, `required_capabilities` from `Capabilities:`, `dependencies` from `Dependencies:`, `acceptance_criteria` from its own bullets, optional `instruction_scope` from `Instruction scope:`) |
 | `qa_commands` (`tuple[ValidationCommand, ...]`) | one `ValidationCommand` per parsed QA entry (§3.1), fields copied verbatim |
-| `qa_protected_paths` | `()` — M1.4 does not yet give a project a way to declare protected test paths from `ROADMAP.md`; a real, separate future increment if a real need is established (À VOTER), never invented here |
+| `qa_protected_paths` | the milestone's optional `### Protected tests` bullets, verbatim (workspace-relative); `()` when the section is absent (historical behaviour). Only declared paths are protected |
 | `source_path` | the resolved `roadmap` path (the actual normative source, more meaningful here than the manifest path itself) |
 
 Before this plan is ever handed to the engine, `workspace` is confirmed
@@ -468,8 +471,8 @@ this plan only supplies *what's available* and *what to do*; nothing in
 - M2 sessions (`resume`, `/new`, `--continue`/`-c`) — entirely
   separate, unstarted; see `ROADMAP.md`, M2 (now itself an instance of
   this grammar's `## Current milestone`).
-- `qa_protected_paths` authored from `ROADMAP.md`.
-- A per-project override of `git.base_branch`.
+- A per-project override of `execution.permission_mode`/
+  `git.base_branch`.
 - Multiple simultaneously-`APPROVED` milestones, or any notion of
   milestone sequencing beyond "exactly one `Current milestone`" — a
   project advances by editing `ROADMAP.md` to make its next milestone
