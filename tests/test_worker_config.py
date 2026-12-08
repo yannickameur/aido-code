@@ -138,7 +138,7 @@ def test_packaged_default_loads_and_declares_an_enabled_worker(
     assert any(w.provider for w in enabled)
 
 
-def test_packaged_default_includes_disabled_kiro(
+def test_packaged_default_is_exactly_the_validated_eight_worker_pool(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "xdg-empty"))
@@ -147,24 +147,15 @@ def test_packaged_default_includes_disabled_kiro(
     workers = load_worker_registry().all_workers()
     by_id = {w.worker_id: w for w in workers}
 
-    assert len(workers) == 9
-    assert all(w.enabled for w in workers if w.worker_id != "kiro")
-    assert {w.provider for w in workers} == {"anthropic", "openai", "mistral", "gravity", "kiro"}
+    assert len(workers) == 8
+    assert all(w.enabled for w in workers)
+    assert {w.provider for w in workers} == {"anthropic", "openai", "mistral", "gravity"}
     assert {w.display_name for w in workers} == {
-        "Alice", "Lydie", "Victor", "Yannick", "Nathaniel", "Juno", "Arthur", "Nora", "Kiro",
+        "Alice", "Lydie", "Victor", "Yannick", "Nathaniel", "Juno", "Arthur", "Nora",
     }
     assert "dana" not in by_id and "kai" not in by_id
     assert not any(w.provider in {"deepseek", "kimi"} for w in workers)
     assert not any(w.display_name.lower() == "gravity" for w in workers)
-    assert not by_id["kiro"].enabled
-    assert by_id["kiro"].provider == by_id["kiro"].backend == "kiro"
-    assert {p.profile_id: p.model for p in by_id["kiro"].profiles} == {
-        "standard": "qwen3-coder-next", "auto": "auto", "haiku": "claude-haiku-4.5",
-        "deepseek": "deepseek-3.2", "minimax_m25": "minimax-m2.5",
-        "minimax_m21": "minimax-m2.1", "glm": "glm-5", "complex": "claude-sonnet-4.5",
-    }
-    assert by_id["kiro"].default_profile_id == by_id["kiro"].estimator_profile_id == "standard"
-    assert {p.profile_id for p in by_id["kiro"].profiles if p.quality_tier.name == "COMPLEX"} == {"complex"}
 
     arthur, nora = by_id["gravity_primary"], by_id["gravity_secondary"]
     assert (arthur.display_name, nora.display_name) == ("Arthur", "Nora")
@@ -175,19 +166,6 @@ def test_packaged_default_includes_disabled_kiro(
         profile = next(p for p in worker.profiles if p.profile_id == "standard")
         assert profile.model == "claude-sonnet-4-6"
         assert profile.reasoning_effort is None
-
-
-def test_bmax_example_keeps_one_opt_in_kiro_with_packaged_profiles() -> None:
-    root = Path(__file__).resolve().parent.parent
-    packaged = yaml.safe_load((root / "src/aido_code/resources/default_workers.yaml").read_text())
-    example = yaml.safe_load((root / "examples/bmax-workers.yaml").read_text())
-    for registry in (packaged, example):
-        kiro = [worker for worker in registry["workers"] if worker["worker_id"] == "kiro"]
-        assert len(kiro) == 1
-        assert kiro[0]["enabled"] is False
-    assert next(w for w in packaged["workers"] if w["worker_id"] == "kiro") == next(
-        w for w in example["workers"] if w["worker_id"] == "kiro"
-    )
 
 
 def test_readme_worker_table_matches_packaged_default(

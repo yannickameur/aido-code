@@ -20,8 +20,6 @@ from orchestrator.worker_registry import WorkerRegistryError
 
 from aido_code import __main__ as entrypoint
 from aido_code import project_init
-from aido_code import repl
-from aido_code.engine_plan import EnginePlanError
 from aido_code.project_command import load_project_command_context
 from aido_code.project_manifest import ProjectManifestError
 from aido_code.project_resources import ProjectResourcesError
@@ -53,27 +51,6 @@ def _approve(target: Path) -> None:
 
 
 class TestLoadProjectCommandContext:
-    def test_enabled_kiro_rejects_old_engine_without_execution_settings(
-        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
-    ) -> None:
-        target = _init(tmp_path)
-        override = tmp_path / "xdg" / "aido" / "workers.yaml"
-        override.parent.mkdir(parents=True)
-        packaged = Path(__file__).resolve().parent.parent / "src" / "aido_code" / "resources" / "default_workers.yaml"
-        override.write_text(packaged.read_text().replace(
-            "worker_id: kiro\n    display_name: Kiro\n    enabled: false",
-            "worker_id: kiro\n    display_name: Kiro\n    enabled: true",
-        ))
-        monkeypatch.setenv("XDG_CONFIG_HOME", str(override.parent.parent))
-
-        class OldExecutionConfig:
-            def __init__(self, *, permission_mode):
-                self.permission_mode = permission_mode
-
-        monkeypatch.setattr("aido_code.engine_plan.ExecutionConfig", OldExecutionConfig)
-        with pytest.raises(EnginePlanError, match="lacks Kiro support"):
-            load_project_command_context(target / "aido.yaml")
-
     def test_loads_manifest_roadmap_resources_and_registry_in_order(self, tmp_path: Path) -> None:
         target = _init(tmp_path)
 
@@ -142,37 +119,6 @@ class TestLoadProjectCommandContext:
 
 
 class TestValidateCommand:
-    def test_explicit_kiro_settings_validate_with_supported_engine(
-        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str],
-    ) -> None:
-        target = _init(tmp_path)
-        (target / "aido.yaml").write_text(
-            (target / "aido.yaml").read_text() + "\nexecution:\n  kiro_free_confirmed: true\n"
-        )
-        monkeypatch.chdir(target)
-        capsys.readouterr()
-        assert entrypoint.main(["validate"]) == 0
-        assert capsys.readouterr().out.startswith("VALID\n")
-
-    def test_explicit_kiro_settings_reject_old_engine_in_both_entry_points(
-        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str],
-    ) -> None:
-        target = _init(tmp_path)
-        (target / "aido.yaml").write_text(
-            (target / "aido.yaml").read_text() + "\nexecution:\n  kiro_trust_all_tools: true\n"
-        )
-        monkeypatch.chdir(target)
-
-        class OldExecutionConfig:
-            def __init__(self, *, permission_mode):
-                self.permission_mode = permission_mode
-
-        monkeypatch.setattr("aido_code.engine_plan.ExecutionConfig", OldExecutionConfig)
-        capsys.readouterr()
-        assert entrypoint.main(["validate"]) == 1
-        assert "lacks requested Kiro execution settings" in capsys.readouterr().err
-        assert "lacks requested Kiro execution settings" in repl._run_session_validate("aido.yaml")
-
     def test_bmax_global_override_validates_without_provider_probe(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
         capsys: pytest.CaptureFixture[str],

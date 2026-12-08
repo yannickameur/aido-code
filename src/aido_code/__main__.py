@@ -73,8 +73,6 @@ def _project_command(command: str, *, prompt: bool = False, lang: str = "en") ->
     try:
         context = load_project_command_context("aido.yaml")
         if command == "validate":
-            if context.manifest.execution:
-                build_engine_plan(context.manifest, context.roadmap, context.resources)
             print("VALID")
             print(f"Current milestone: {context.roadmap.milestone.status}")
             print("Executable." if context.roadmap.milestone.is_executable else "Not executable.")

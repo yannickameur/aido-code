@@ -75,7 +75,7 @@ class TestValidMinimalManifest:
 class TestUnknownTopLevelKeys:
     @pytest.mark.parametrize(
         "extra_key",
-        ["workers", "providers", "models", "mvp", "work_items", "qa", "git", "made_up_key"],
+        ["workers", "providers", "models", "mvp", "work_items", "qa", "execution", "git", "made_up_key"],
     )
     def test_rejected(self, tmp_path: Path, extra_key: str) -> None:
         project_dir = tmp_path / "project"
@@ -95,19 +95,6 @@ class TestUnknownTopLevelKeys:
         with pytest.raises(InvalidProjectManifestError, match="unknown field"):
             load_project_manifest(manifest_path)
 
-
-@pytest.mark.parametrize("execution", [
-    "kiro_trust_all_tools: 'true'", "permission_mode: yolo",
-    "kiro_model_catalogue: [{model_id: m, context_window_tokens: 0, rate_multiplier: 1}]",
-])
-def test_invalid_kiro_execution_settings_fail_closed(tmp_path: Path, execution: str) -> None:
-    project_dir = tmp_path / "project"
-    project_dir.mkdir()
-    (project_dir / "ROADMAP.md").write_text("# ROADMAP\n")
-    (project_dir / "resources").mkdir()
-    path = _write_manifest(project_dir, _valid_manifest_text() + "\nexecution:\n  " + execution + "\n")
-    with pytest.raises(InvalidProjectManifestError, match="execution"):
-        load_project_manifest(path)
 
 class TestSchemaVersion:
     @pytest.mark.parametrize("version", ["true", "1.0", "'1'"])

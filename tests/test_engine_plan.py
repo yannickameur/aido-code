@@ -16,7 +16,6 @@ from pathlib import Path
 from textwrap import dedent
 
 import pytest
-import yaml
 
 from orchestrator.execution_policy import ExecutionPermissionMode
 from orchestrator.project_config import ProjectConfig
@@ -24,11 +23,10 @@ from orchestrator.validation import ValidationKind
 from orchestrator.worker_registry import WorkerRegistry
 
 from aido_code.engine_client import EngineClient
-from aido_code.engine_plan import EnginePlanError, MissingGitWorkspaceError, build_engine_plan
+from aido_code.engine_plan import MissingGitWorkspaceError, build_engine_plan
 from aido_code.project_manifest import load_project_manifest
 from aido_code.project_resources import resolve_project_resources
 from aido_code.roadmap import parse_roadmap
-from aido_code.worker_config import load_worker_registry
 from tests.conftest import REGISTRY_TWO_WORKERS, NeverCalledAdapter, ScriptedRalphRunner
 
 _GIT_ENV = ["-c", "user.email=e2e@example.invalid", "-c", "user.name=E2E"]
@@ -141,40 +139,6 @@ def _load_registry(tmp_path: Path, *, name: str = "workers.yaml") -> WorkerRegis
 
 
 class TestFieldMapping:
-    def test_explicit_kiro_setting_reports_old_engine(self, tmp_path: Path, monkeypatch) -> None:
-        path = _make_project(tmp_path)
-        path.write_text(path.read_text() + "\nexecution:\n  kiro_trust_all_tools: true\n")
-
-        class OldExecutionConfig:
-            def __init__(self, *, permission_mode):
-                self.permission_mode = permission_mode
-
-        monkeypatch.setattr("aido_code.engine_plan.ExecutionConfig", OldExecutionConfig)
-        with pytest.raises(EnginePlanError, match="Upgrade ai-dev-orchestrator"):
-            _build_plan(path)
-
-    def test_explicit_kiro_settings_reach_typed_plan(self, tmp_path: Path) -> None:
-        path = _make_project(tmp_path)
-        path.write_text(path.read_text() + """
-execution:
-  permission_mode: unrestricted
-  kiro_trust_all_tools: true
-  kiro_free_confirmed: true
-  kiro_no_paid_credits_confirmed: true
-  kiro_model_catalogue:
-    - {model_id: qwen3-coder-next, context_window_tokens: 262144, rate_multiplier: 1}
-  kiro_credit_bounds:
-    - {model_id: qwen3-coder-next, max_credits: 1.0}
-  kiro_usage_snapshot: /tmp/kiro-usage.json
-""")
-        execution = _build_plan(path).execution
-        assert execution.permission_mode is ExecutionPermissionMode.UNRESTRICTED
-        assert execution.kiro_trust_all_tools is True
-        assert execution.kiro_free_confirmed is True
-        assert execution.kiro_no_paid_credits_confirmed is True
-        assert execution.kiro_model_catalogue[0]["model_id"] == "qwen3-coder-next"
-        assert execution.kiro_credit_bounds == ({"model_id": "qwen3-coder-next", "max_credits": 1.0},)
-
     def test_full_fixture_produces_expected_project_config(self, tmp_path: Path) -> None:
         manifest_path = _make_project(tmp_path, project_id="myproject", project_name="MyProject")
         manifest = load_project_manifest(manifest_path)
@@ -248,35 +212,6 @@ class TestWorkerRegistryInjectionReachesEngine:
         assert snapshot.providers == ("anthropic",)
         assert snapshot.permission_mode == "standard"
         assert snapshot.base_branch == "main"
-
-    def test_opted_in_kiro_model_and_status_reach_engine_without_provider_call(
-        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
-    ) -> None:
-        manifest_path = _make_project(tmp_path)
-        monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "empty-config"))
-        registry_data = yaml.safe_load(
-            (Path(__file__).resolve().parent.parent / "src/aido_code/resources/default_workers.yaml").read_text()
-        )
-        kiro = next(worker for worker in registry_data["workers"] if worker["worker_id"] == "kiro")
-        kiro["enabled"] = True
-        registry_path = tmp_path / "kiro-workers.yaml"
-        registry_path.write_text(yaml.safe_dump({"workers": [kiro]}))
-        client = EngineClient.from_config(
-            _build_plan(manifest_path), worker_registry=WorkerRegistry.load(registry_path),
-            provider_adapters={"kiro": NeverCalledAdapter()}, subprocess_runner=ScriptedRalphRunner([]),
-        )
-
-        worker, = client.workers()
-        assert (worker.worker_id, worker.provider, worker.model) == (
-            "kiro", "kiro", "qwen3-coder-next",
-        )
-        assert worker.default_profile_id == "standard"
-        assert client.validate().providers == ("kiro",)
-        status = client.status()
-        assert status.project_id == "myproject"
-        assert status.initialized is False
-        assert status.work_items == ()
-        assert "kiro" not in {worker.worker_id for worker in load_worker_registry().all_workers() if worker.enabled}
 
 
 class TestSharedWorkerRegistryAcrossProjects:
