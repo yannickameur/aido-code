@@ -26,4 +26,4 @@ def test_depends_on_the_released_engine() -> None:
     requirements = map(Requirement, PROJECT_METADATA["dependencies"])
     dependencies = {requirement.name: requirement.specifier for requirement in requirements}
     assert "orchestrator" not in dependencies
-    assert dependencies["ai-dev-orchestrator"] == ">=0.2.3,<0.3"
+    assert dependencies["ai-dev-orchestrator"] == ">=0.2.11,<0.3"
