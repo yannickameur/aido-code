@@ -212,9 +212,10 @@ pending" no longer applies. Its persisted MVP `m4` reads `running` with five
 `completed` WorkItems, as do all 19 MVPs of this project: none was ever closed,
 because the engine's release gate is not wired into the product. That stored
 value is historical and is not edited. The `m4` block is archived below and the
-`Current milestone` is `updates-frontend`, `Status: DRAFT` (validates, refused
-by `run`). Activation is flipping it to `APPROVED`, after the engine release that
-contains `check_updates()`. Nothing historical is rewritten.
+`Current milestone` is `instructions-frontend`, `Status: DRAFT` (validates, refused
+by `run`); `updates-frontend` follows it, intact. Activation of the latter is
+flipping it to `APPROVED`, after the engine release that contains
+`check_updates()`. Nothing historical is rewritten.
 
 ## Routage dynamique — LIVRÉ côté moteur (v0.2.5), recette frontend
 
@@ -245,6 +246,50 @@ sélectionne les consignes, contrôle les permissions et produit les preuves.
 La qualification finale du pilote relève de WI-ROLES-04 côté moteur.
 
 ## Current milestone
+
+Status: DRAFT
+
+### ID
+
+instructions-frontend
+
+### Objective
+
+Describe the current AIDO Code system in its documentation: the frontend half of the engine's `instructions-engine` cycle (specification: `docs/INSTRUCTIONS_CYCLE.md` in the engine repository). AIDO Code changes no code in this milestone and a WorkItem of the engine never edits this repository. DRAFT until the operator approves and an independent worker pair is available; flipping this line to APPROVED is the activation. updates-frontend follows, unchanged.
+
+### Acceptance criteria
+
+- Documentation describes the current system only. Git keeps the history.
+- Each document has one type: development instructions (AGENTS.md), usage, API contracts, plan (ROADMAP.md), evidence.
+- Migration, rollback and compatibility constraints that still apply are kept. No code is deleted.
+
+### WorkItems
+
+#### WI-DOC-02 — Current documentation of AIDO Code
+
+Dependencies: none
+Capabilities: development
+
+Acceptance criteria:
+
+- Remove historical narratives, banners and obsolete studies from README.md, docs/ and ROADMAP.md; ROADMAP.md keeps only the current milestone and future work. Review docs/BMAX_DEPLOYMENT.md, docs/CLI_SPEC.md, docs/ENGINE_CONTRACT.md, docs/PROJECT_CONTRACT.md and AGENTS.md against the code, and distinguish AIDO Code development from engine development and from usage documentation.
+- Keep rollback procedures and compatibility constraints that still apply. Do not touch the engine repository and do not delete code.
+- Run the full offline suite unchanged.
+
+### QA
+
+#### QA-INSTR-FRONTEND — Full offline frontend suite
+
+Kind: unit_test
+Required: true
+Timeout: 600
+Argv: [".venv/bin/python", "-m", "pytest", "-q", "-p", "no:cacheprovider"]
+
+### Out of scope
+
+- Any code change, any engine change, and the Updates cycle.
+
+## Next milestone — Updates (updates-frontend)
 
 Status: DRAFT
 
