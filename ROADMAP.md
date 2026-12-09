@@ -212,8 +212,8 @@ pending" no longer applies. Its persisted MVP `m4` reads `running` with five
 `completed` WorkItems, as do all 19 MVPs of this project: none was ever closed,
 because the engine's release gate is not wired into the product. That stored
 value is historical and is not edited. The `m4` block is archived below and the
-`Current milestone` is `instructions-frontend`, `Status: DRAFT` (validates, refused
-by `run`); `updates-frontend` follows it, intact. Activation of the latter is
+`Current milestone` is `instructions-frontend`, `Status: APPROVED`;
+`updates-frontend` (`DRAFT`) follows it, intact. Activation of the latter is
 flipping it to `APPROVED`, after the engine release that contains
 `check_updates()`. Nothing historical is rewritten.
 
@@ -247,7 +247,7 @@ La qualification finale du pilote relève de WI-ROLES-04 côté moteur.
 
 ## Current milestone
 
-Status: DRAFT
+Status: APPROVED
 
 ### ID
 
@@ -255,7 +255,7 @@ instructions-frontend
 
 ### Objective
 
-Describe the current AIDO Code system in its documentation: the frontend half of the engine's `instructions-engine` cycle (specification: `docs/INSTRUCTIONS_CYCLE.md` in the engine repository). AIDO Code changes no code in this milestone and a WorkItem of the engine never edits this repository. DRAFT until the operator approves and an independent worker pair is available; flipping this line to APPROVED is the activation. updates-frontend follows, unchanged.
+Describe the current AIDO Code system in its documentation: the frontend half of the engine's `instructions-engine` cycle (specification: `docs/INSTRUCTIONS_CYCLE.md` in the engine repository). AIDO Code changes no code in this milestone and a WorkItem of the engine never edits this repository.
 
 ### Acceptance criteria
 
