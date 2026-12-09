@@ -42,7 +42,7 @@ line interface and output.
 
 AIDO Code and its engine are published as GitHub Releases, not on PyPI.
 Python 3.14 is the supported interpreter for this checkout. To install the
-released v0.2.10 frontend and the current stable v0.2.16 engine in a fresh environment:
+released AIDO Code frontend and the current stable engine in a fresh environment:
 
 ```bash
 python3.14 -m venv .venv
@@ -66,7 +66,7 @@ repository and install it editable next to an engine checkout
 
 ### Command names
 
-Check the versions actually installed in AIDO’s Python environment, without opening a project or probing providers:
+Check the versions actually installed in AIDO's Python environment, without opening a project or probing providers:
 
 ```bash
 aido version   # full command
@@ -75,8 +75,7 @@ aido v         # short alias
 
 Inside the interactive interface, use `/version` or `/v` for the same information (AIDO Code, engine and Python).
 
-
-`aido` is the real command (M8, `DONE`). `aido-code`/`python -m
+`aido` is the real command. `aido-code`/`python -m
 aido_code` remain a compatibility alias, kept indefinitely — both
 resolve to the exact same entry point, never a duplicated
 implementation.
@@ -162,17 +161,14 @@ provider, model, or `workers.yaml` path again.
 | gravity_primary | Arthur | Gravity | claude-sonnet-4-6 |
 | gravity_secondary | Nora | Gravity | claude-sonnet-4-6 |
 
-All eight packaged workers are enabled, from four providers. The operator's
-global registry can differ: the reference host also declares the NVIDIA
-workers Vivi and Vidia and four local Ollama workers (below), and keeps the
-Mistral and Gravity workers disabled. See
-[`CONTRIBUTORS.md`](CONTRIBUTORS.md) for who actually built AIDO Code
-so far.
+All eight packaged workers are enabled, from four providers. An operator's
+global registry may differ. See [`CONTRIBUTORS.md`](CONTRIBUTORS.md) for who
+actually built AIDO Code so far.
 
 ### Local Ollama workers
 
-The reference host's global registry declares four local workers, all
-`provider: ollama`, `development` capability only:
+The global registry on the reference host declares four local workers
+(`provider: ollama`, `development` capability only):
 
 | Worker ID | Name | Model |
 |---|---|---|
@@ -192,7 +188,7 @@ the [BMAX deployment guide](docs/BMAX_DEPLOYMENT.md#current-local-workers).
 |---|---|
 | [`ROADMAP.md`](ROADMAP.md) | where the project stands, what's next |
 | [`ARCHITECTURE.md`](ARCHITECTURE.md) | AIDO Code / engine boundary |
-| [`docs/PROJECT_CONTRACT.md`](docs/PROJECT_CONTRACT.md) | M1.4: manifest, `ROADMAP.md` grammar, resources, AIDO's own worker config |
+| [`docs/PROJECT_CONTRACT.md`](docs/PROJECT_CONTRACT.md) | manifest, `ROADMAP.md` grammar, resources, AIDO's own worker config |
 | [`docs/CLI_SPEC.md`](docs/CLI_SPEC.md) | command/flag reference |
 | [`docs/ENGINE_CONTRACT.md`](docs/ENGINE_CONTRACT.md) | the engine API AIDO Code consumes |
 | [`CONTRIBUTING.md`](CONTRIBUTING.md) | how to work on this project |

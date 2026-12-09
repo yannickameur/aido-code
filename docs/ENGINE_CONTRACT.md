@@ -4,7 +4,7 @@
 `orchestrator.engine.OrchestratorEngine`.**
 
 This is the exact public surface AIDO Code is built against, from the
-`ai-dev-orchestrator` package (P13). This document mirrors that
+`ai-dev-orchestrator` package. This document mirrors that
 module's own docstrings; if the two ever disagree, the orchestrator's
 source is authoritative and this file is stale and needs updating.
 
@@ -25,12 +25,12 @@ engine = OrchestratorEngine.open("path/to/aido.yaml")
 `EngineConfigError` for any structural problem, never a bare
 `ProjectConfigError`/`WorkerRegistryError` (orchestrator-internal types
 AIDO Code must never import). This `config_path` shape is the engine's
-own legacy, file-based path (`ai-dev-orchestrator` P13.5) — **AIDO
-Code's own M1.4 product path never uses it** (see below).
+own legacy, file-based path — **AIDO
+Code's own product path never uses it** (see below).
 
-### `worker_registry=` injection (P13.5) — the path M1.4 uses
+### `worker_registry=` injection — the path AIDO Code uses
 
-Since `ai-dev-orchestrator`'s own P13.5, `workers:` is optional in a
+Since the engine's own P13.5, `workers:` is optional in a
 legacy `aido.yaml`, and both the constructor and `.open()` accept an
 already-built `orchestrator.worker_registry.WorkerRegistry` directly:
 
@@ -38,8 +38,8 @@ already-built `orchestrator.worker_registry.WorkerRegistry` directly:
 from orchestrator.project_config import ProjectConfig
 from orchestrator.worker_registry import WorkerRegistry
 
-config: ProjectConfig = ...      # AIDO Code's own typed plan (M1.4, docs/PROJECT_CONTRACT.md §6)
-registry: WorkerRegistry = ...   # AIDO Code's own global worker configuration (M1.4, §4)
+config: ProjectConfig = ...      # AIDO Code's own typed plan (docs/PROJECT_CONTRACT.md §6)
+registry: WorkerRegistry = ...   # AIDO Code's own global worker configuration (§4)
 
 engine = OrchestratorEngine(config, worker_registry=registry)
 ```
@@ -49,14 +49,14 @@ constructor** (`ProjectIdentity`/`ExecutionConfig`/`GitConfig`/
 `MVPConfig`/`WorkItemConfig`/`ValidationCommand`, all exported from
 `orchestrator.project_config`/`orchestrator.validation` unchanged) —
 never `ProjectConfig.load(path)` (there is no `ProjectConfig`-shaped
-YAML file in the M1.4 product path), and never a second, parallel
+YAML file in the product path), and never a second, parallel
 "engine plan" type (REUSE FIRST). `config.workers_registry_path` stays
 `None`; `WorkerSelector` remains the engine's own, sole owner of *which*
 worker is picked — this seam only supplies *what's available*, from
 whatever source AIDO Code resolved it (its own global config, §4),
 never a caller-side selection decision. `.open(config_path,
 worker_registry=...)` accepts the same keyword for the legacy,
-file-based construction path too, but M1.4 never uses `.open()` at all.
+file-based construction path too, but the product path never uses `.open()` at all.
 
 ## Methods
 
@@ -85,7 +85,7 @@ own. `EngineClient.probe_workers()` is the only thing `/status --probe`
 and `/workers --probe` (see `docs/CLI_SPEC.md`) ever call to reach
 `OrchestratorEngine.probe_workers()`.
 
-M1.4 (WI-M1.4-05) extends `EngineClient`'s own construction to accept
+The product path extends `EngineClient`'s own construction to accept
 the already-built `ProjectConfig`/`WorkerRegistry` pair (the
 `worker_registry=` injection above) alongside its existing
 `provider_adapters`/`subprocess_runner` test seams — still a thin,
@@ -96,7 +96,7 @@ the already-built `ProjectConfig`/`WorkerRegistry` pair (the
 There is no separate "resume" call at the engine level. Calling
 `.run()` again against the same `aido.yaml` reopens the same persisted
 state and continues via the engine's own `WAITING`/`RECOVERY_REQUIRED`
-handling. AIDO Code's own session resume (M2) is a different, UX-level
+handling. AIDO Code's own session resume is a different, UX-level
 concept; see `ARCHITECTURE.md`.
 
 ## Errors
@@ -116,7 +116,7 @@ the terminal UI unhandled.
 
 Every field is a plain `str`/`int`/`bool`/`tuple`/nested-snapshot
 value, JSON-serializable by construction, safe for `json`/`stream-json`
-output (M5) with no adapter layer needed. AIDO Code never receives a
+output with no adapter layer needed. AIDO Code never receives a
 live Store, SQLite connection, or any dataclass from
 `orchestrator.project_state`/`orchestrator.execution_store`/
 `orchestrator.wait` directly.
@@ -133,10 +133,10 @@ live Store, SQLite connection, or any dataclass from
   `"probe_error: ..."`, never fabricated), `reset_at` (ISO timestamps,
   possibly empty), `quota_windows` (`tuple[QuotaWindowSnapshot, ...]`,
   possibly empty), `reset_credits` (`tuple[ResetCreditSnapshot, ...]`,
-  possibly empty). The latter two (P13.3) are what `/status --probe`
-  and `/workers --probe` render as of M1.2; `EngineClient` re-exports
-  both nested types unchanged, with no provider-specific logic of its
-  own.
+  possibly empty). The latter two are what `/status --probe`
+  and `/workers --probe` render; `EngineClient` re-exports
+  both nested types unchanged, with no provider-specific logic of
+  its own.
 - **`QuotaWindowSnapshot`**: `window_type`, `utilization` (`float |
   None`, a 0-1 fraction, never fabricated when unknown), `remaining`
   (`float | None`, also 0-1), `reset_at` (`str | None`, ISO
@@ -159,11 +159,11 @@ live Store, SQLite connection, or any dataclass from
 - **`ProjectStatusSnapshot`**: `initialized`, `project_id`,
   `project_name`, `mvp` (`MVPStatusSnapshot | None`), `work_items`
   (`tuple[WorkItemSnapshot, ...]`).
-- **`EngineEvent`** (P18, `DONE`): `kind` — either the original coarse
+- **`EngineEvent`**: `kind` — either the original coarse
   `"work_item.<status>"` (still the only thing `RunResult.events` ever
-  contains) or, delivered live via `on_event` only (see below), a finer
+  contains) or, delivered live via `on_event` only, a finer
   `"dev_a.<status>"`/`"dev_b.<status>"`/`"dev_fix.<status>"`/
-  `"qa.<status>"`/`"git.<status>"`/`"run.<status>"` value, or P21
+  `"qa.<status>"`/`"git.<status>"`/`"run.<status>"` value, or
   `"execution.output"`/`"execution.output_truncated"`/
   `"execution.heartbeat"` — plus
   `timestamp`, `project_id`, `mvp_id`, `work_item_id`, `payload` (a
@@ -175,22 +175,16 @@ live Store, SQLite connection, or any dataclass from
 - **`RunResult`**: `cycles_run`, `all_terminal`, `reached_max_cycles`,
   `work_items` (`tuple[WorkItemSnapshot, ...]`), `events`
   (`tuple[EngineEvent, ...]`) — still the coarse per-WorkItem tuple,
-  regardless of whether `on_event` is used — and P21 `diagnostics`
+  regardless of whether `on_event` is used — and `diagnostics`
   (`tuple[FailureDiagnostic, ...]`) for failures in the current run.
 
-## Live events and graceful interruption (P18, `DONE`)
-
-P18's API was confirmed by direct introspection of the sibling engine
-on 2026-09-28 at commit `23e68b7`. The current P21 engine loaded by the
-stable runner is separately verified below.
+## Live events and graceful interruption
 
 - `OrchestratorEngine.run(*, max_cycles=..., on_event=None)` — an
   optional `on_event: Callable[[EngineEvent], None]` callback, called
   synchronously in the same thread, once per real live progress fact,
   in the exact order those facts occur, never batched/reordered/from a
-  separate thread. At P18, omitting it preserved the prior behavior;
-  P21 later added `RunResult.diagnostics` and observational output-event
-  delivery. An exception raised by the transition callback itself
+  separate thread. An exception raised by the transition callback itself
   propagates immediately to `.run()`'s own caller, never swallowed.
 - Graceful interruption: a `Ctrl+C`/`asyncio.CancelledError` during
   `.run()` is now handled explicitly inside the engine (POSIX
@@ -202,17 +196,10 @@ stable runner is separately verified below.
   where it left off (QA-only resume when DEV already succeeded; DEV is
   never replayed).
 
-## Live worker output and failed-run diagnostics (P21, `DONE`)
+## Live worker output and failed-run diagnostics
 
-Verified with the stable runner interpreter on 2026-10-06:
-`aido_code` imports from `~/projects/aido-runner/src/aido_code`, while
-`orchestrator` imports from sibling `~/projects/ai-dev-orchestrator/src/
-orchestrator` at `main` SHA
-`6456c93828a89ffc72b1966e04bdd0fc693469a2`. The runner does not
-import the editable AIDO Code checkout it will govern.
-`OrchestratorEngine.run(*, max_cycles=50, on_event=None)` has the P21
-callback and `RunResult.diagnostics` is a tuple of
-`FailureDiagnostic`. The public P21 `EngineEvent` payloads are exactly:
+`OrchestratorEngine.run(*, max_cycles=50, on_event=None)` has the callback and `RunResult.diagnostics` is a tuple of
+`FailureDiagnostic`. The public `EngineEvent` payloads are exactly:
 
 - `execution.output`: `stream` (`stdout` or `stderr`), `text` (observed output).
 - `execution.output_truncated`: `reason`, `delivered_events`, `delivered_chars`.
@@ -225,50 +212,35 @@ callback and `RunResult.diagnostics` is a tuple of
 `last_output`, `last_output_stream`, `summary`, `next_action`,
 `output_delivery_failures`, `last_output_delivery_error`. Unknown facts
 remain `None`; a missing business verdict is reported as `absent`, not
-inferred from an exit code. No other field is assumed by M3.1.
+inferred from an exit code. No other field is assumed by the product.
 
-P21's disposable Arthur/Gravity acceptance observed 62 progressive
-stdout events, two heartbeats and subsequent output. Ralph then ended
-with `max_iterations` after five iterations, no business verdict, exit
-code 2, and no commit. These events do not prove which commands or
-tools Gravity used. No provider-specific activity model is inferred.
-
-**AIDO Code consumption delivered through the governed M3.1 flow**:
+**AIDO Code consumption delivered through the governed flow**:
 `EngineClient.run()` forwards `on_event`, `LiveRunRenderer` renders the
 public events, and `run_interruptibly` shares CLI/REPL Ctrl+C handling.
-A loaded engine missing the checked P21 API fails closed. The fresh-process
-live acceptance verified output, heartbeat, truncation and transitions,
-but exposed private `thinking` content in raw Claude JSON reaching the
-terminal. The no-chain-of-thought requirement remains unmet; see
-`ROADMAP.md`. Neither control-character sanitization nor event transport
-alone proves output is safe operational text.
+A loaded engine missing the checked API fails closed.
 
-**Packaging**: AIDO Code depends on the published engine release
+## Packaging
+
+AIDO Code depends on the published engine release
 `ai-dev-orchestrator>=0.2.13,<0.3` (stable engine: GitHub Release v0.2.16).
-The floor was v0.2.2 when it first contained P21/P21.1,
-`run(interrupt=...)`, `execution_times()` and the M3.6 local-first selection
-policy; `pyproject.toml` holds the current floor.
+`pyproject.toml` holds the current floor.
 
 ## What this contract does not give AIDO Code (yet)
 
 - A public `.init()` method. This contract's methods today are exactly
   `.validate()`/`.status()`/`.workers()`/`.probe_workers()`/`.run()`/
   `.execution_times()`/`.close()` — there is no engine-level equivalent of the
-  orchestrator's own `aido init`. This turned out not to block M8
-  (`aido` command cutover, `DONE`): `aido init` is entirely AIDO Code's
+  orchestrator's own `aido init`. This turned out not to block the
+  `aido` command cutover: `aido init` is entirely AIDO Code's
   own logic (`aido_code.project_init`), never a call into the engine —
-  see `ROADMAP.md`, M8. AIDO Code must still never import
+  see `ROADMAP.md`. AIDO Code must still never import
   `orchestrator.cli`'s private helpers to work around this gap.
 - Push/streaming updates over a socket/RPC boundary. `.run()` remains a
   single blocking Python call with an optional in-process `on_event`
-  callback. M3.1 uses that callback during a run and fresh `.status()`
+  callback. The product uses that callback during a run and fresh `.status()`
   snapshots while idle; it adds no polling loop.
 
 None of these are invented here. They are real, still-open
 orchestrator-side gaps; AIDO Code must never work around them by
 reaching past this contract (parsing stdout/Git/SQLite, guessing a
-value). The live-timeline/execution-detail/interrupt gaps that used to
-be listed here were engine-side prerequisites for M3/M3.1 — they are
-resolved (`ai-dev-orchestrator` P18 and P21, both `DONE`). Frontend
-consumption is implemented; M3.1's live acceptance remains open for the
-private-reasoning display defect recorded above.
+value).
