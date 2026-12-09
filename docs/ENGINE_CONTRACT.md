@@ -244,9 +244,10 @@ terminal. The no-chain-of-thought requirement remains unmet; see
 alone proves output is safe operational text.
 
 **Packaging**: AIDO Code depends on the published engine release
-`ai-dev-orchestrator>=0.2.2,<0.3` (GitHub Release v0.2.2), which contains
-P21/P21.1, `run(interrupt=...)`, `execution_times()` and the M3.6
-local-first selection policy.
+`ai-dev-orchestrator>=0.2.13,<0.3` (stable engine: GitHub Release v0.2.16).
+The floor was v0.2.2 when it first contained P21/P21.1,
+`run(interrupt=...)`, `execution_times()` and the M3.6 local-first selection
+policy; `pyproject.toml` holds the current floor.
 
 ## What this contract does not give AIDO Code (yet)
 

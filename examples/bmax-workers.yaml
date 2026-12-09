@@ -1,4 +1,6 @@
 # BMAX opt-in global worker registry example (WI-M3.6-01).
+# HISTORICAL (M3.6, two Qwen workers): the current local workers are Quentin,
+# Gemma, Leo and Lina, see docs/BMAX_DEPLOYMENT.md. Tests load this file.
 # Copy to $XDG_CONFIG_HOME/aido/workers.yaml (or ~/.config/aido/workers.yaml).
 # This retains AIDO's packaged cloud pool for fallback and adds two local
 # Qwen identities. Edit this copy if the local model differs.
