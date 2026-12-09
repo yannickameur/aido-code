@@ -58,7 +58,8 @@ decision belongs to the engine.
 | Release v0.2.2 (`aido version` / `aido v`, `/version` / `/v`; engine v0.2.1) | `DONE` (2026-10-11) |
 | M3.6 — Two priority local Qwen workers (BMAX / Ollama / Ralph) | `DONE` (2026-11-02) — WI-M3.6-01/02 completed; 461 tests, real Qwen acceptance, CI and deployment PASS |
 | Release v0.2.3 (engine v0.2.2, BMAX deployment and tested rollback) | `DONE` (2026-11-02) |
-| M4 — Non-interactive mode | Governed acceptance PASS, release publication pending |
+| M4 — Non-interactive mode | `DONE` — governed acceptance PASS; released in v0.2.4 (2026-11-30). The persisted MVP `m4` still reads `running` with its five WorkItems `completed` (see below) |
+| Releases v0.2.4 to v0.2.10 | `DONE` — stable pair AIDO Code v0.2.10 with engine v0.2.16 (2026-12-09) |
 | M5 — Structured output | `À VOTER` |
 | M6 — Doctor/diagnostics | `À VOTER` |
 | M9+ | `À VOTER`, only per real, demonstrated need |
@@ -81,6 +82,29 @@ observed; suppression is proven by deterministic synthetic tests.
 
 See the [current milestone](#current-milestone) for the `-p` contract,
 acceptance tests and governed WorkItems.
+
+### Cycle Updates — specified, not activated
+
+AIDO Code shows the update facts the engine verifies; it never opens a network
+connection for them and never updates anything. Full specification and data
+contract (engine `docs/UPDATES_CYCLE.md`, engine repository) with the
+validated decisions: interactive start-up check enabled by default, 24 h cache,
+explicit opt-out, short timeout that never blocks the terminal, complete
+silence in non-interactive mode, no LLM, no download, cloud deferred.
+
+**WI-UPD-05 — Notifications and commands.** Depends on the engine's
+`check_updates()` (WI-UPD-04) being **published** and required in
+`pyproject.toml`. Acceptance: a daemon thread calls `check_updates()` at
+interactive start-up and the terminal never waits; nothing is printed under
+`aido -p`, non-TTY input or any non-interactive command; one line per version,
+only for `UPDATE_AVAILABLE` and `INCOMPATIBLE`, and "modification détectée"
+(never "update available") for a changed Ollama digest; `aido version --check`
+and `/version --check` list every item with provenance and the reason for
+`UNKNOWN`, while plain `version` stays offline; the frontend passes its own
+name, version and engine range read from its installed metadata. Offline tests
+cover TTY and non-TTY, `-p`, opt-out, engine errors and the four states.
+
+M6 (`aido doctor`) will reuse the engine's `check_updates()`.
 
 ### M5 — Structured output
 
@@ -156,9 +180,10 @@ create a new agent, launch a development cycle, or reorder M4-M6 now.
 
 ### Known constraints
 
-- The M3.6 pair (engine v0.2.2 and AIDO Code v0.2.3) is published as GitHub
-  Releases with wheel, sdist and verified checksums. BMAX activation and rollback
-  are verified in [deployment evidence](docs/M36_ACCEPTANCE.json).
+- The stable pair is AIDO Code v0.2.10 with engine v0.2.16, both published as
+  GitHub Releases. The M3.6 pair (engine v0.2.2, AIDO Code v0.2.3) and its
+  BMAX activation and rollback remain recorded in
+  [deployment evidence](docs/M36_ACCEPTANCE.json).
   PyPI publication remains a separate, undecided step.
 
 ## Current status and next step
@@ -182,9 +207,19 @@ M4 criteria below retain the historical baseline used by persisted state.
 Follow [issue #23](https://github.com/yannickameur/aido-code/issues/23) for
 the release gate.
 
-## Routage dynamique — APPROUVÉ, en attente de clôture du cycle 1
+**Reconciliation (2026-12-09).** M4 shipped in v0.2.4, so "release publication
+pending" no longer applies. The `Current milestone` block below (`m4`,
+`APPROVED`) matches the persisted state of project `aido-code` (MVP `m4`,
+status `running`, five WorkItems `completed`). That aggregate `running` status
+is a stored historical value and is not edited by hand. Before any other
+milestone becomes current, `m4` must be closed through the existing governed
+release attempt, and the transition decided explicitly; this documentation
+update neither closes it nor switches the milestone.
 
-Clôturer #77 et #27 avant WI-ROUTING-01, puis WI-ROUTING-02 côté moteur.
+## Routage dynamique — LIVRÉ côté moteur (v0.2.5), recette frontend
+
+Les PR #77 (moteur) et #27 sont fusionnées. WI-ROUTING-01 et WI-ROUTING-02 sont
+livrés côté moteur (v0.2.5).
 Pour la recette frontend de WI-ROUTING-02, réutiliser l’affichage de #27
 pour distinguer fournisseur joignable, modèle installé et profil éligible.
 Afficher les refus mémoire, contexte ou qualification, les données inconnues

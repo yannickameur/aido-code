@@ -223,7 +223,7 @@ summary. Explicit `aido run` keeps its existing exit behavior and live stdout.
 A status read can succeed while reporting waiting or failed WorkItems. Run
 exit codes use the final WorkItem states. Historical waits, intermediate
 diagnostics, and aggregate milestone status do not determine the outcome.
-Engine v0.2.3 keeps required delivery in `integration_pending` until Git
+Since engine v0.2.3, the engine keeps required delivery in `integration_pending` until Git
 records the merge. A refusal such as a diverged base is an engine error
 and returns exit code `1`.
 

@@ -42,13 +42,13 @@ line interface and output.
 
 AIDO Code and its engine are published as GitHub Releases, not on PyPI.
 Python 3.14 is the supported interpreter for this checkout. To install the
-released v0.2.10 frontend and v0.2.13 engine in a fresh environment:
+released v0.2.10 frontend and the current stable v0.2.16 engine in a fresh environment:
 
 ```bash
 python3.14 -m venv .venv
 . .venv/bin/activate
 pip install \
-  https://github.com/yannickameur/ai-dev-orchestrator/releases/download/v0.2.13/ai_dev_orchestrator-0.2.13-py3-none-any.whl \
+  https://github.com/yannickameur/ai-dev-orchestrator/releases/download/v0.2.16/ai_dev_orchestrator-0.2.16-py3-none-any.whl \
   https://github.com/yannickameur/aido-code/releases/download/v0.2.10/aido_code-0.2.10-py3-none-any.whl
 ```
 
@@ -57,7 +57,8 @@ launcher and compatible global worker registry together; do not downgrade
 packages in the new environment. See [BMAX deployment and rollback](docs/BMAX_DEPLOYMENT.md).
 
 This checkout targets AIDO Code v0.2.10 and requires
-`ai-dev-orchestrator>=0.2.13,<0.3`. No sibling checkout
+`ai-dev-orchestrator>=0.2.13,<0.3` (the stable pair is AIDO Code v0.2.10 with
+engine v0.2.16). No sibling checkout
 and no manual worker configuration are needed: AIDO Code resolves its own
 global worker pool (see "Workers" below). For development, clone this
 repository and install it editable next to an engine checkout
@@ -161,14 +162,29 @@ provider, model, or `workers.yaml` path again.
 | gravity_primary | Arthur | Gravity | claude-sonnet-4-6 |
 | gravity_secondary | Nora | Gravity | claude-sonnet-4-6 |
 
-All eight workers are enabled, from four providers. See
+All eight packaged workers are enabled, from four providers. The operator's
+global registry can differ: the reference host also declares the NVIDIA
+workers Vivi and Vidia and four local Ollama workers (below), and keeps the
+Mistral and Gravity workers disabled. See
 [`CONTRIBUTORS.md`](CONTRIBUTORS.md) for who actually built AIDO Code
 so far.
 
-### BMAX local Qwen opt-in
+### Local Ollama workers
 
-For the global registry, dedicated Ollama endpoint and rollback procedure,
-use the [BMAX deployment guide](docs/BMAX_DEPLOYMENT.md#local-configuration).
+The reference host's global registry declares four local workers, all
+`provider: ollama`, `development` capability only:
+
+| Worker ID | Name | Model |
+|---|---|---|
+| quentin | Quentin | qwen3.5:4b |
+| gemma | Gemma | gemma4:26b-a4b |
+| leo | Léo | lfm2.5:24b |
+| lina | Lina | lfm3:1.7b |
+
+None is qualified for governed runs yet, so the engine does not admit them
+and falls back to other providers. The engine alone decides eligibility. For
+the dedicated Ollama endpoint, the registry and the rollback procedure, use
+the [BMAX deployment guide](docs/BMAX_DEPLOYMENT.md#current-local-workers).
 
 ## Documentation
 

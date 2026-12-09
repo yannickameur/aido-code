@@ -1,5 +1,12 @@
 # BMAX deployment and rollback
 
+> **Historical record (AIDO Code v0.2.3, engine v0.2.2, 2026-11-02).** The
+> release gates, the `qwen_developer` / `qwen_reviewer` workers and the
+> `qwen3.5:9b` model below describe that deployment and its evidence. The
+> current stable pair is AIDO Code v0.2.10 with engine v0.2.16, and the local
+> workers are listed in [Current local workers](#current-local-workers). The
+> rollback procedure still applies, with the venv of the version being left.
+
 ## Release gates
 
 AIDO Code v0.2.3 requires engine v0.2.2. Both packages are distributed through
@@ -32,7 +39,24 @@ a historical wait record for WI-M3.6-02, while both WorkItems are `completed`
 and no worker is active. These stored historical fields were not rewritten
 to manufacture a terminal milestone status.
 
-## Local configuration
+## Current local workers
+
+The global registry on the reference host declares four local workers
+(`provider: ollama`, `development` capability only): Quentin (`qwen3.5:4b`),
+Gemma (`gemma4:26b-a4b`), Léo (`lfm2.5:24b`) and Lina (`lfm3:1.7b`). The
+`qwen3.5:9b` model of the historical run is not installed.
+
+- None has a `local_qualification`, so none is admitted for a governed run yet,
+  and local inference also needs the engine's supervised launch. Selection
+  falls back to the other providers.
+- Two workers on the same model are not an independent review.
+- The dedicated endpoint is the user service `aido-ollama.service` on a
+  loopback port, distinct from any shared Ollama service.
+- `examples/bmax-workers.yaml` is the historical M3.6 example (two Qwen
+  workers). It is kept because tests load it; do not copy it as the current
+  registry.
+
+## Local configuration (historical M3.6 example)
 
 Copy the [BMAX registry example](../examples/bmax-workers.yaml) to
 `$XDG_CONFIG_HOME/aido/workers.yaml`, or `~/.config/aido/workers.yaml`
