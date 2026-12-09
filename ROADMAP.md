@@ -208,13 +208,13 @@ Follow [issue #23](https://github.com/yannickameur/aido-code/issues/23) for
 the release gate.
 
 **Reconciliation (2026-12-09).** M4 shipped in v0.2.4, so "release publication
-pending" no longer applies. The `Current milestone` block below (`m4`,
-`APPROVED`) matches the persisted state of project `aido-code` (MVP `m4`,
-status `running`, five WorkItems `completed`). That aggregate `running` status
-is a stored historical value and is not edited by hand. Before any other
-milestone becomes current, `m4` must be closed through the existing governed
-release attempt, and the transition decided explicitly; this documentation
-update neither closes it nor switches the milestone.
+pending" no longer applies. Its persisted MVP `m4` reads `running` with five
+`completed` WorkItems, as do all 19 MVPs of this project: none was ever closed,
+because the engine's release gate is not wired into the product. That stored
+value is historical and is not edited. The `m4` block is archived below and the
+`Current milestone` is `updates-frontend`, `Status: DRAFT` (validates, refused
+by `run`). Activation is flipping it to `APPROVED`, after the engine release that
+contains `check_updates()`. Nothing historical is rewritten.
 
 ## Routage dynamique — LIVRÉ côté moteur (v0.2.5), recette frontend
 
@@ -245,6 +245,56 @@ sélectionne les consignes, contrôle les permissions et produit les preuves.
 La qualification finale du pilote relève de WI-ROLES-04 côté moteur.
 
 ## Current milestone
+
+Status: DRAFT
+
+### ID
+
+updates-frontend
+
+### Objective
+
+Show the update facts the engine verifies, at interactive start-up and through `aido version --check`. AIDO Code never opens a network connection for this, never updates anything and decides nothing: it presents what the engine's `check_updates()` returns. Specification and data contract: `docs/UPDATES_CYCLE.md` in the engine repository. Depends on an engine release that contains `check_updates()` (engine WI-UPD-04) and on this repository requiring it. DRAFT until the operator approves and that engine release is published; flipping this line to APPROVED is the activation.
+
+### Acceptance criteria
+
+- At interactive start-up a daemon thread calls `check_updates()` and the terminal never waits for it. Nothing is printed under `aido -p`, with non-TTY input or output, or for any non-interactive command.
+- One line per version, only for UPDATE_AVAILABLE and INCOMPATIBLE, shown at most once per version and cache period. A changed Ollama digest reads as a detected change, never as an available update.
+- `aido version --check` and `/version --check` list every item with its provenance and the reason for UNKNOWN. Plain `version` stays offline as today.
+- Historical state and delivery evidence are never rewritten. Existing independent review, SHA-bound QA, Git governance, permissions and routing are unchanged.
+
+### WorkItems
+
+#### WI-UPD-05 — Update notifications and the --check command
+
+Dependencies: none
+Capabilities: development
+
+Acceptance criteria:
+
+- Require the engine release that contains `check_updates()` in `pyproject.toml` before using it. Call it on a daemon thread at interactive start-up. A slow or failing engine call never delays or breaks start-up and prints nothing.
+- Pass the engine this frontend's own name, version and engine range, read from its installed metadata. Never import engine private helpers and never read engine stores.
+- Render the four states. A line only for UPDATE_AVAILABLE and INCOMPATIBLE, once per version and cache period. Digest changes use the wording "modification détectée". Honour the engine opt-out.
+- Extend `aido version` and `/version` with `--check`, listing every item with source and reason. Without `--check` the commands stay offline and unchanged.
+- Offline tests with a simulated engine for TTY and non-TTY, `-p`, opt-out, engine errors and the four states, plus `--check` with and without a result. No network and no provider call in tests.
+
+### QA
+
+#### QA-UPD-FRONTEND — Full offline frontend suite
+
+Kind: unit_test
+Required: true
+Timeout: 600
+Argv: [".venv/bin/python", "-m", "pytest", "-q", "-p", "no:cacheprovider"]
+
+### Out of scope
+
+- Any network access from AIDO Code, any automatic update or installation.
+- The engine side (WI-UPD-01 to 04), the doctor command and cloud checks.
+
+## Archived milestone M4
+
+M4 shipped in v0.2.4 (2026-11-30). Its persisted MVP `m4` still reads `running` with five completed WorkItems, like every earlier MVP of this project: no MVP was ever closed because the engine's release gate is not wired into the product. The state is kept as is and kept as the historical contract.
 
 Status: APPROVED
 
