@@ -255,7 +255,7 @@ instructions-frontend
 
 ### Objective
 
-Describe the current AIDO Code system in its documentation: the frontend half of the engine's `instructions-engine` cycle (specification: `docs/INSTRUCTIONS_CYCLE.md` in the engine repository). AIDO Code changes no code in this milestone and a WorkItem of the engine never edits this repository.
+Describe the current AIDO Code system in its documentation: the frontend half of the engine's Instructions cycle (specification: `docs/INSTRUCTIONS_CYCLE.md` in the engine repository). AIDO Code changes no code in this milestone and a WorkItem of the engine never edits this repository.
 
 ### Acceptance criteria
 
