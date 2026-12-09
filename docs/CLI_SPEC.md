@@ -1,51 +1,50 @@
 # CLI spec
 
-The command/flag surface, milestone by milestone. See `ROADMAP.md` for
-what each milestone delivers and its acceptance criteria.
+The command/flag surface. See `ROADMAP.md` for what each milestone
+delivers and its acceptance criteria.
 
 ## Binary name
 
-**`aido ...` is the real, current command (M8, `DONE`).** `aido-code
+**`aido ...` is the real, current command.** `aido-code
 ...`/`python -m aido_code ...` remain fully equivalent, kept
 indefinitely as a compatibility alias — both resolve to the exact same
 `aido_code.__main__:main`, never a duplicated implementation. Examples
 below use `aido` by convention; substituting `aido-code` anywhere below
-changes nothing. See `ROADMAP.md`, M8, for the cutover itself — the
-`aido` name no longer belongs to `ai-dev-orchestrator`'s own legacy CLI,
-which installs no console script at all any more (that project's own
-P13.6).
+changes nothing. `ai-dev-orchestrator`'s own legacy CLI installs no
+console script; its legacy `orchestrator.cli` module stays importable,
+internal-only.
 
 ## Command reference
 
 | Command | Status | Purpose | Provider call |
 |---|---|---|---|
-| `init <parent-path> <name>` | `M1.4` | Bootstrap a new project (manifest + `ROADMAP.md` DRAFT + `resources/` + Git) | No |
-| `validate` | `M1.4` (CLI-level; also `/validate` in the REPL) | Manifest + roadmap + resources + AIDO registry validation | No |
-| `run` | `M1.4` (CLI-level; also `/run` in the REPL) | Start or resume project execution, requires `Status: APPROVED` | Potentially |
-| `status` | `M2.2` (CLI-level; also `/status` in the REPL) | Same rendering as `/status` below, one shared implementation | No |
-| `version`, `v` | `IMPLEMENTED` | Read installed AIDO Code, engine and Python versions; no project required | No |
-| `status --probe` | `M2.2` (CLI-level; also `/status --probe` in the REPL) | Same rendering as `/status --probe` below, one shared implementation | Yes |
-| `/help` | `IMPLEMENTED` | List available commands | No |
-| `/version`, `/v` | `IMPLEMENTED` | Same installed-version output as CLI, shared renderer, no project required | No |
-| `/status` | `IMPLEMENTED`, extended `M1.4` | Roadmap milestone facts + project + MVP + work items + all AIDO-configured workers | No |
-| `/status --probe` | `IMPLEMENTED` | Same, plus one real `probe_workers()` call | Yes |
-| `/workers` | `IMPLEMENTED` | AIDO's own configured workers (static view, `M1.4`: sourced from AIDO's global config, never a project's) | No |
-| `/workers --probe` | `IMPLEMENTED` | Workers, plus live provider/quota state | Yes |
-| `/config` | `IMPLEMENTED`, extended `M1.4` | Manifest + roadmap facts + loaded engine facts | No |
-| `/validate` | `IMPLEMENTED` | Same as the CLI-level `validate` above, from inside the REPL | No |
-| `/run` | `IMPLEMENTED` | Same as the CLI-level `run` above, from inside the REPL | Potentially |
-| `/exit` | `IMPLEMENTED` | Exit the REPL | No |
-| `resume`, `resume <session-id>` | `M2` | Resume a frontend session by id | No |
-| `--continue`/`-c` | `M2` | Resume the most recent session | No |
-| `/resume` | `M2` | Resume picker, from inside the REPL | No |
-| `/new` | `M2` | New frontend session | No |
-| Free-form natural language | `M3` router / `M3.1` | Closed status/steering intents through the shared live run path | Depends |
-| Live orchestration/output during `run` | `M3.1` | Public P18/P21 event feed and failure diagnostics | No |
-| `--lang en\|fr` / `AIDO_LANG` | `M3.2` | Interface language, French by default; invalid value exits 2 | No |
-| Textual interface (interactive TTY) | `M3.2`–`M3.4` | Docked input, scrolling log, Up/Down history, Ctrl+O view toggle, Ctrl+R quota refresh, Ctrl+C interruption, execution time table | Ctrl+R: yes |
-| `-p "<request>"` | `M4` | Non-interactive mode | Depends |
-| `--output json`/`stream-json` | `M5` | Structured output | No |
-| `doctor` | `M6` | Read-only diagnostics | No |
+| `init <parent-path> <name>` | Implemented | Bootstrap a new project (manifest + `ROADMAP.md` DRAFT + `resources/` + Git) | No |
+| `validate` | Implemented (CLI-level; also `/validate` in the REPL) | Manifest + roadmap + resources + AIDO registry validation | No |
+| `run` | Implemented (CLI-level; also `/run` in the REPL) | Start or resume project execution, requires `Status: APPROVED` | Potentially |
+| `status` | Implemented (CLI-level; also `/status` in the REPL) | Same rendering as `/status` below, one shared implementation | No |
+| `version`, `v` | Implemented | Read installed AIDO Code, engine and Python versions; no project required | No |
+| `status --probe` | Implemented (CLI-level; also `/status --probe` in the REPL) | Same rendering as `/status --probe` below, one shared implementation | Yes |
+| `/help` | Implemented | List available commands | No |
+| `/version`, `/v` | Implemented | Same installed-version output as CLI, shared renderer, no project required | No |
+| `/status` | Implemented | Roadmap milestone facts + project + MVP + work items + all AIDO-configured workers | No |
+| `/status --probe` | Implemented | Same, plus one real `probe_workers()` call | Yes |
+| `/workers` | Implemented | AIDO's own configured workers (static view, sourced from AIDO's global config, never a project's) | No |
+| `/workers --probe` | Implemented | Workers, plus live provider/quota state | Yes |
+| `/config` | Implemented | Manifest + roadmap facts + loaded engine facts | No |
+| `/validate` | Implemented | Same as the CLI-level `validate` above, from inside the REPL | No |
+| `/run` | Implemented | Same as the CLI-level `run` above, from inside the REPL | Potentially |
+| `/exit` | Implemented | Exit the REPL | No |
+| `resume`, `resume <session-id>` | Implemented | Resume a frontend session by id | No |
+| `--continue`/`-c` | Implemented | Resume the most recent session | No |
+| `/resume` | Implemented | Resume picker, from inside the REPL | No |
+| `/new` | Implemented | New frontend session | No |
+| Free-form natural language | Implemented | Closed status/steering intents through the shared live run path | Depends |
+| Live orchestration/output during `run` | Implemented | Public event feed and failure diagnostics | No |
+| `--lang en\|fr` / `AIDO_LANG` | Implemented | Interface language, French by default; invalid value exits 2 | No |
+| Textual interface (interactive TTY) | Implemented | Docked input, scrolling log, Up/Down history, Ctrl+O view toggle, Ctrl+R quota refresh, Ctrl+C interruption, execution time table | Ctrl+R: yes |
+| `-p "<request>"` | Implemented | Non-interactive mode | Depends |
+| `--output json`/`stream-json` | Implemented | Structured output | No |
+| `doctor` | Planned | Read-only diagnostics | No |
 
 Each command maps directly to one `OrchestratorEngine` call (see
 `docs/ENGINE_CONTRACT.md`): `status`/`/status` → `.status()`, `/workers`
@@ -55,28 +54,25 @@ Each command maps directly to one `OrchestratorEngine` call (see
 is also how a project resumes; see "Session resume vs. project run" in
 `ARCHITECTURE.md`.
 
-`aido version` and `aido v` (also `aido-code` or `python -m aido_code`) display the actual installed package versions and active Python interpreter version. `/version` and `/v` do the same inside the REPL/Textual interface. This read-only query requires no `aido.yaml`, session, worker selection, quota probe or external CLI call. It never guesses a missing package version: `not installed` is shown instead. Ralph CLI diagnostics remain part of future `doctor` scope.
+`aido version` and `aido v` (also `aido-code` or `python -m aido_code`) display the actual installed package versions and active Python interpreter version. `/version` and `/v` do the same inside the REPL/Textual interface. This read-only query requires no `aido.yaml`, session, worker selection, quota probe or external CLI call. It never guesses a missing package version: `not installed` is shown instead.
 
-## M1.4 — Autonomous AIDO project contract
+## Autonomous AIDO project contract
 
-Full grammar/schema: `docs/PROJECT_CONTRACT.md`. Full milestone
-rationale: `ROADMAP.md`, M1.4.
+Full grammar/schema: `docs/PROJECT_CONTRACT.md`.
 
 ```
 aido init <parent-path> <project-name>   # scaffold a new project
 aido validate                            # manifest + roadmap + resources + AIDO registry, provider-free
 aido run                                 # requires the roadmap's Current milestone: Status: APPROVED
-aido status                              # M2.2: CLI-level parity with /status, zero provider calls
-aido status --probe                      # M2.2: CLI-level parity with /status --probe
+aido status                              # CLI-level parity with /status, zero provider calls
+aido status --probe                      # CLI-level parity with /status --probe
 ```
 
-`init`/`validate`/`run` are new **CLI-level** subcommands (argv-based,
+`init`/`validate`/`run` are CLI-level subcommands (argv-based,
 before the REPL starts) — real functional parity with
-`ai-dev-orchestrator`'s own legacy `aido init/validate/run/status` CLI
-(that project's own P13.5-documented transitional surface, now retired
-as a console script per its own P13.6). This parity is exactly what let
-M8's own binary-name cutover happen immediately after M1.4 — see
-`ROADMAP.md`, M8. `validate`/`run` also remain available
+`ai-dev-orchestrator`'s own legacy `aido init/validate/run/status` CLI.
+This parity is exactly what let the `aido` command cutover happen immediately.
+`validate`/`run` also remain available
 as `/validate`/`/run` from inside the REPL, delegating to the exact
 same underlying logic — never a second, duplicated implementation.
 
@@ -92,25 +88,25 @@ underlying data now comes from AIDO's own global worker configuration
 (`docs/PROJECT_CONTRACT.md` §4) and the parsed manifest/roadmap, never
 from a project-level `workers.yaml`.
 
-## M1.1 — `--probe` on `/status`/`/workers`
+## `--probe` on `/status`/`/workers`
 
 ```
 /status           # project + MVP + work items + all configured workers, zero provider calls
 /status --probe   # same, plus one real probe_workers() call
-/workers          # unchanged from M1: static WorkerRegistry view, never a probe
+/workers          # static WorkerRegistry view, never a probe
 /workers --probe  # same probe_workers() call and rendering as /status --probe
 ```
 
-`/status` (no flags) extends M1's view with the same worker list
+`/status` (no flags) extends the view with the same worker list
 `/workers` renders, still with zero provider probes. `--probe` on
 either command is the only thing here that calls
 `EngineClient.probe_workers()` (a thin, direct delegation to
 `OrchestratorEngine.probe_workers()`); both flags share one
 probe/rendering code path. `/run` is unaffected.
 
-## M1.2 — Rich provider quota status on `--probe`
+## Rich provider quota status on `--probe`
 
-`/status --probe` and `/workers --probe` keep M1.1's per-worker
+`/status --probe` and `/workers --probe` keep the per-worker
 `probe=...` state and, through the same shared rendering path (see
 `_format_workers_section()`/`format_provider_quotas()` in `repl.py`),
 now also render a `provider quotas:` section: for each provider
@@ -124,10 +120,9 @@ no quota windows renders `quota: unknown` instead of an empty list.
 `/status` and `/workers` (no flags) are entirely unaffected; `/run`
 stays project start/resume, unchanged.
 
-## M2 — Session commands and flags
+## Session commands and flags
 
-Full contract: `ROADMAP.md`, M2. Conventions deliberately close to
-Codex CLI/Claude Code:
+Conventions deliberately close to Codex CLI/Claude Code:
 
 ```
 aido resume                # interactive session picker
@@ -147,7 +142,7 @@ In the REPL:
 /new
 ```
 
-Not added in M2: `--resume`/`-r` — `resume <session-id>` already covers
+Not added: `--resume`/`-r` — `resume <session-id>` already covers
 that capability; a separate alias is not needed.
 
 All of the above are session-level and **never** automatically call
@@ -160,17 +155,16 @@ the project always requires a separate, explicit `/run`.
 **Works without a project (`aido.yaml`) present**: `aido` with no
 project detected, `aido resume`/`--continue`/`-c`, and REPL `/new`/
 `/help` all start a session with `project_path = null` rather than
-failing — see `ROADMAP.md`, M2. A project-requiring command
+failing — a project-requiring command
 (`/status`, `/workers`, `/validate`, `/run`) issued from a session with
 no project bound replies with a clean "no project bound" message; it
 never crashes, fabricates a project, or searches for one.
 
-## M2.2 — CLI-level `aido status` parity fix
+## CLI-level `aido status` parity
 
-Full rationale and WorkItems: `ROADMAP.md`, M2.2. M1.4/M8 documented
-`init`/`validate`/`run`/`status` CLI-level parity, but `status` was
+M1.4 documented `init`/`validate`/`run`/`status` CLI-level parity, but `status` was
 never actually wired as a subcommand — only the REPL's `/status`
-existed. This milestone closes that gap:
+existed. This is now fixed:
 
 ```
 aido status          # same rendering as /status, zero provider calls
@@ -185,7 +179,7 @@ loading path (`load_project_command_context`/`build_engine_plan`/
 unrecognized flag fails cleanly (`Error: ...`/usage message on stderr,
 non-zero exit), never a traceback.
 
-## M4 — One-shot requests
+## One-shot requests
 
 ```sh
 aido -p "status"
@@ -201,7 +195,7 @@ afterward. Requests use the modern `aido.yaml` in the current directory,
 accept the global `--lang` option, and run without prompting or opening a
 session.
 
-`status` and `l’état du projet` use the same unprobed, read-only report as
+`status` and `l'état du projet` use the same unprobed, read-only report as
 `aido status`, including `NOT_INITIALIZED` when appropriate. Run requests
 such as `continue the project` and `reprendre le projet` use the existing
 milestone approval gate and governed engine. Run another request to resume
@@ -223,23 +217,15 @@ summary. Explicit `aido run` keeps its existing exit behavior and live stdout.
 A status read can succeed while reporting waiting or failed WorkItems. Run
 exit codes use the final WorkItem states. Historical waits, intermediate
 diagnostics, and aggregate milestone status do not determine the outcome.
-Since engine v0.2.3, the engine keeps required delivery in `integration_pending` until Git
-records the merge. A refusal such as a diverged base is an engine error
-and returns exit code `1`.
+A refusal such as a diverged base is an engine error and returns exit code `1`.
 
-## M3 / M3.1 — Conversational piloting and live execution
+## Conversational piloting and live execution
 
-M3 ended `PARTIAL` after its governed run on 2026-10-06. Its
-deterministic natural-language router (WI-M3-03) is delivered; its live
-stream and interruption WorkItems did not complete. M3.1 is the unique
-`APPROVED` current milestone with three new WorkItem IDs. Full criteria:
-`ROADMAP.md`, M3.1. No terminal M3 WorkItem is reopened.
-
-The existing REPL router recognizes a closed set of status/state,
-waiting/blocked, workers/providers, and run/continue requests. M3.1
-reuses that router and routes a run request through the same path as
-`/run` and CLI `aido run`. Idle status questions use fresh engine
-snapshots; the router never decides worker, QA, Git, or recovery state.
+The REPL router recognizes a closed set of status/state,
+waiting/blocked, workers/providers, and run/continue requests, through the
+same deterministic intent router used by `-p`. Idle status questions use
+fresh engine snapshots; the router never decides worker, QA, Git, or
+recovery state.
 
 During a run, the terminal renders public engine events as they
 arrive: WorkItem/DEV A/DEV B/DEV FIX/QA/Git/interruption transitions,
@@ -247,13 +233,13 @@ actual `execution.output`, neutral `execution.heartbeat`, and
 `execution.output_truncated`. A failed run uses
 `RunResult.diagnostics` for the available phase, worker, Ralph,
 business-verdict, last-output, and next-action facts. Text and metadata
-are sanitized for terminal control characters; the engine (P21.1) only
+are sanitized for terminal control characters; the engine only
 publishes a safe public projection, never private reasoning. No provider-specific semantic activity model is inferred. `Ctrl+C`
 remains subject to engine recovery on the next run. `aido resume` and
 `/resume` remain session-only. The engine P21 API is a hard prerequisite
 (see `docs/ENGINE_CONTRACT.md`).
 
-## M3.2–M3.4 — Textual interface
+## Textual interface
 
 When stdin and stdout are terminals, `aido`, `aido resume` and
 `aido --continue` open a Textual application; otherwise the classic line
@@ -285,12 +271,11 @@ execution time per provider for the current milestone, read from
 
 Workers never receive the terminal: while the interface runs, Textual reads
 the terminal on a private descriptor and fd 0 points to `/dev/null`, so a
-worker or a tool it starts (for example the Flutter tool) cannot change
-the terminal mode or read keystrokes. The terminal state is restored on
-every exit. Closing the terminal window (SIGHUP) or SIGTERM during a run
+worker or a tool it starts cannot change the terminal mode or read keystrokes.
+The terminal state is restored on every exit. Closing the terminal window (SIGHUP) or SIGTERM during a run
 requests the engine interruption and waits for it before exiting.
 
-## M5 — Structured output
+## Structured output
 
 ```
 --output text          # default, human-readable
@@ -303,34 +288,14 @@ dataclasses, serialized directly (see `docs/ENGINE_CONTRACT.md`): a
 stable API contract a script can depend on, never a parse of the
 human-readable terminal rendering.
 
-## M6 — `aido-code doctor`
+## `aido doctor`
 
 Read-only diagnostics, covering (as far as each can honestly be
 determined without side effects): engine version, config, project
 state, Git, Ralph, providers, workers, observable quota, QA, permission
 mode.
 
-## M8 — `aido` command cutover (`DONE`, 2026-09-25)
-
-Completed right after M1.4, which already delivered functional parity
-with the orchestrator's own legacy `aido` CLI (`init`/`validate`/`run`/
-`status`). `aido` is now this project's own real, primary command
-(`aido_code.__main__:main`); `aido-code`/`python -m aido_code` remain a
-compatibility alias, kept indefinitely. `ai-dev-orchestrator`'s own
-console script was retired (that project's own P13.6) — a plain `pip
-install ai-dev-orchestrator` installs no command at all any more; that
-distribution's legacy `orchestrator.cli` module stays importable,
-internal-only. See `ROADMAP.md`, M8, for the full record.
-
-**Gate that turned out moot**: the orchestrator's public
-`orchestrator.engine.OrchestratorEngine` façade exposes
-`.validate()`/`.status()`/`.workers()`/`.probe_workers()`/`.run()`/
-`.close()` — still no public `.init()` method. This never blocked
-parity: `aido init` is entirely this project's own logic
-(`aido_code.project_init`), never a call into the engine. This project
-still never imports private helpers from `orchestrator.cli`.
-
-## M9+
+## Future commands
 
 Only as real needs are established: background jobs, attach, logs,
 stop, respawn, MCP, hooks, plugins. None of these are scoped or

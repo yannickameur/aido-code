@@ -1,50 +1,17 @@
 # BMAX deployment and rollback
 
-> **Historical record (AIDO Code v0.2.3, engine v0.2.2, 2026-11-02).** The
-> release gates, the `qwen_developer` / `qwen_reviewer` workers and the
-> `qwen3.5:9b` model below describe that deployment and its evidence. The
-> current stable pair is AIDO Code v0.2.10 with engine v0.2.16, and the local
-> workers are listed in [Current local workers](#current-local-workers). The
-> rollback procedure still applies, with the venv of the version being left.
+## Compatibility
 
-## Release gates
-
-AIDO Code v0.2.3 requires engine v0.2.2. Both packages are distributed through
-GitHub Releases with wheel, sdist and SHA256SUMS; no PyPI publication.
-WI-M3.6-01/02 completed through the stable installed controller. Governed QA
-passed 461 frontend tests on `904195e`; the installed wheel also passed 461.
-The engine suite passed 1541 tests. PR #19 and its rebased main `be76fc6`
-passed Python 3.10/3.12 CI; their Git trees are identical.
-
-Published releases: [AIDO Code v0.2.3](https://github.com/yannickameur/aido-code/releases/tag/v0.2.3)
-and [engine v0.2.2](https://github.com/yannickameur/ai-dev-orchestrator/releases/tag/v0.2.2).
-Downloaded artifacts match the tested bytes and published checksums.
-
-On 2026-11-02, `LIVE-QWEN-08` passed with installed wheels: Qwen Developer
-committed `0bfa9a6`; distinct Qwen Reviewer completed its review without a
-required correction. The sessions did not overlap. Deterministic QA passed
-on that SHA; AIDO merged it and tagged `feature/LIVE-QWEN-08/done`.
-Tests and governance files were unchanged; no runtime guidance was needed.
-Earlier [engine P2 evidence](https://github.com/yannickameur/ai-dev-orchestrator/blob/main/docs/P2_ACCEPTANCE.json)
-records a real corrective Qwen review in `LIVE-QWEN-06`.
-
-The new `~/.local/share/aido/venv-0.2.3` is active through both launchers.
-Installed command checks and managed-service inference passed. Rollback was
-executed: original launchers/registry restored byte-for-byte, old versions
-0.2.2/0.2.1 observed, dedicated service stopped. Reactivation then passed.
-Structured evidence: [M36_ACCEPTANCE.json](M36_ACCEPTANCE.json).
-
-The runtime still reports the aggregate MVP status as `running` and retains
-a historical wait record for WI-M3.6-02, while both WorkItems are `completed`
-and no worker is active. These stored historical fields were not rewritten
-to manufacture a terminal milestone status.
+This checkout targets AIDO Code v0.2.10 and requires
+`ai-dev-orchestrator>=0.2.13,<0.3` (the stable pair is AIDO Code v0.2.10
+with engine v0.2.16, both published as GitHub Releases). The rollback
+procedure below applies with the venv of the version being left.
 
 ## Current local workers
 
 The global registry on the reference host declares four local workers
 (`provider: ollama`, `development` capability only): Quentin (`qwen3.5:4b`),
-Gemma (`gemma4:26b-a4b`), Léo (`lfm2.5:24b`) and Lina (`lfm3:1.7b`). The
-`qwen3.5:9b` model of the historical run is not installed.
+Gemma (`gemma4:26b-a4b`), Léo (`lfm2.5:24b`) and Lina (`lfm3:1.7b`).
 
 - None has a `local_qualification`, so none is admitted for a governed run yet,
   and local inference also needs the engine's supervised launch. Selection
@@ -56,18 +23,18 @@ Gemma (`gemma4:26b-a4b`), Léo (`lfm2.5:24b`) and Lina (`lfm3:1.7b`). The
   workers). It is kept because tests load it; do not copy it as the current
   registry.
 
-## Local configuration (historical M3.6 example)
+## Local configuration (reference example)
 
 Copy the [BMAX registry example](../examples/bmax-workers.yaml) to
 `$XDG_CONFIG_HOME/aido/workers.yaml`, or `~/.config/aido/workers.yaml`
 when `XDG_CONFIG_HOME` is unset.
-`qwen_developer` (priority 110) uses `qwen3.5:9b` and `qwen_reviewer` (109) uses
-`qwen3.5:4b`: two workers on the same model are not an independent review, so
-the reviewer must run another locally installed model (otherwise it is left out
-and a cloud reviewer is selected).
-`selection.preferred_provider: ollama` is explicit global opt-in. Capability,
-availability and distinct worker identity remain mandatory; cloud workers
-remain available for fallback. Projects contain no worker/provider policy.
+
+The example declares two enabled Ollama/Codex Qwen workers with distinct
+`worker_id` values. Its `selection.preferred_provider: ollama` is parsed by
+the same `WorkerRegistry.load` path and passed to the engine's
+`WorkerSelector`; availability, capability, and author/reviewer exclusion
+still govern selection. The packaged default has no local preference or
+Ollama workers.
 
 The BMAX deployment retains the operator's previous cloud configuration,
 including disabled Mistral workers after noninteractive approval stalls.
@@ -94,16 +61,9 @@ session. User lingering is not enabled by this deployment.
 
 ## Inference failure and recovery
 
-`LIVE-QWEN-07` encountered Ollama `prediction aborted, token repeat limit
-reached`: tests alone did not complete the DEV phase, and AIDO refused PASS.
-The operator interrupted the recovery attempt. Restarting only the dedicated
-Ollama process restored the identical tool-call probe, both with default
-thinking and with thinking disabled. This observation does not establish the
-upstream root cause. Model, worker registry and context settings stayed unchanged.
-No raw model reasoning is included in published evidence.
-
-For the same failure: interrupt through AIDO, verify no worker remains, restart
-only `systemctl --user restart aido-ollama.service`, check the endpoint and model,
+For an Ollama `prediction aborted, token repeat limit reached` failure:
+interrupt through AIDO, verify no worker remains, restart only
+`systemctl --user restart aido-ollama.service`, check the endpoint and model,
 then resume through `aido run`. Never edit SQLite or fabricate business events.
 
 ## Rollback

@@ -1,30 +1,18 @@
-# Project contract (M1.4) — manifest, ROADMAP.md, resources, workers
+# Project contract — manifest, ROADMAP.md, resources, workers
 
-Full, authoritative grammar/schema for M1.4 ("Autonomous AIDO project
-contract"). `ROADMAP.md`'s own M1.4 section stays short and points here.
-Since M2, `ROADMAP.md`'s own `## Current milestone` is itself a direct
+Full, authoritative grammar/schema for the Autonomous AIDO project
+contract. `ROADMAP.md`'s own `## Current milestone` section stays short
+and points here. The roadmap's `## Current milestone` is itself a direct
 instance of this same grammar (§3) — AIDO governs its own next
 milestone the same way it governs any project it drives. This
 document does not itself execute anything; the governed WorkItems that
-implement it are `ROADMAP.md`'s WI-M1.4-01 through WI-M1.4-08, built by
-AI Dev Orchestrator's real WorkItem Flow (`CONTRIBUTING.md`), never
-written directly into `src/aido_code/*` by a human or an assistant.
+implement it are recorded in `ROADMAP.md` and built by AI Dev Orchestrator's
+real WorkItem Flow (`CONTRIBUTING.md`), never written directly into
+`src/aido_code/*` by a human or an assistant.
 
-## 1. Why this exists
+## 1. Project structure
 
-Before M1.4, a user project's `aido.yaml` was a copy of
-`ai-dev-orchestrator`'s own schema v1 (`docs/PROJECT_CONFIG.md` in that
-project): `project`/`workers.registry`/`execution`/`git`/`mvp`/
-`work_items`/`qa`. A user had to know the engine's own worker/provider
-model, hand-write WorkItems in YAML, and reference a `workers.yaml` file
-— exactly the coupling `ai-dev-orchestrator`'s own P13.5 (see that
-project's `ROADMAP.md` §13) closed on the engine side by making
-`workers:` optional and adding `OrchestratorEngine`/`ProjectRuntime`
-injection seams (`worker_registry=`).
-
-M1.4 is AIDO Code's own side of that same boundary: a user project no
-longer knows any worker, provider, model, or `workers.yaml` path at all.
-It knows exactly four things — **which project, which roadmap, which
+A user project knows exactly four things — **which project, which roadmap, which
 resources, which first instruction** — and AIDO (this product) resolves
 everything else: its own global worker pool, and a typed engine plan
 built from parsing the project's own `ROADMAP.md`.
@@ -39,7 +27,7 @@ AIDO
 │
 └── OrchestratorEngine(plan, worker_registry=...)   -- §6 below
        ↓
-   ai-dev-orchestrator
+  ai-dev-orchestrator
 ```
 
 A user project's own `aido.yaml`/`ROADMAP.md`/`resources/` never
@@ -76,7 +64,7 @@ other top-level key — `workers`, `providers`, `models`, `mvp`,
 `work_items`, `qa`, `execution`, `git`, or anything else — is rejected,
 fail-closed, before a single field is trusted (mirrors
 `ai-dev-orchestrator`'s own `project_config._reject_unknown_keys`
-pattern; WI-M1.4-02 reproduces the same fail-closed shape, never a
+pattern; this parser reproduces the same fail-closed shape, never a
 second, looser parser).
 
 - `schema_version` must be `1`.
@@ -231,8 +219,8 @@ Free text. Not parsed structurally.
   - **Dependency cycle detection**: the exact same fail-closed DFS
     (white/gray/black) algorithm `ai-dev-orchestrator`'s own
     `orchestrator.project_config._validate_work_items` already
-    implements and has already been tested against — WI-M1.4-03
-    reproduces that same algorithm shape here (this parser cannot import
+    implements and has already been tested against — this parser
+    reproduces that same algorithm shape here (it cannot import
     that private function directly; it mirrors the algorithm, never
     invents a different one).
 - `### QA`: optional at parse time (a `DRAFT` milestone may have none
@@ -296,8 +284,7 @@ Resolution, in order:
    same `WorkerRegistry.load(path)`). This is a **self-contained copy**,
    never a read of `ai-dev-orchestrator`'s own packaged
    `orchestrator/resources/default_workers.yaml` — that file is
-   documented (P13.5, that project's own `resources/__init__.py`) as
-   legacy/CLI-only, never the modern product's worker source of truth.
+   documented as legacy/CLI-only, never the modern product's worker source of truth.
    AIDO Code owns its own defaults.
 
 **No file is ever auto-materialized** just to make this work — unlike
@@ -308,10 +295,10 @@ A user who wants to customize workers creates
 `~/.config/aido/workers.yaml` (or sets `XDG_CONFIG_HOME`) themselves; a
 fresh install works immediately either way.
 
-**Never referenced by the new product path**: a project's own
+**Never referenced by the product path**: a project's own
 `config/workers.yaml`, `../ai-dev-orchestrator/config/workers.yaml`, or
 `~/.config/ai-dev-orchestrator/workers.yaml`. Those remain
-`ai-dev-orchestrator`'s own legacy CLI concern (P13.5), never looked up
+`ai-dev-orchestrator`'s own legacy CLI concern, never looked up
 by `aido-code`'s modern command path. Credentials stay exactly where
 they already are — provider CLIs/environment, never this file.
 
@@ -375,7 +362,7 @@ purpose):
 
 | `ProjectConfig` field | Source |
 |---|---|
-| `project` (`ProjectIdentity`) | `id`/`name`/`workspace` from the manifest (§2); `state_dir` computed with the **same formula** `ai-dev-orchestrator`'s own `project_config._default_state_dir(project_id)` uses (`~/.local/state/ai-dev-orchestrator/projects/<project.id>/`) — same convention, same location, so a project already governed under M1-M1.3 is never orphaned or duplicated under M1.4 (this must be verified by an offline test with a fixed, fake `HOME`) |
+| `project` (`ProjectIdentity`) | `id`/`name`/`workspace` from the manifest (§2); `state_dir` computed with the **same formula** `ai-dev-orchestrator`'s own `project_config._default_state_dir(project_id)` uses (`~/.local/state/ai-dev-orchestrator/projects/<project.id>/`) — same convention, same location, so a project already governed under the legacy path is never orphaned or duplicated (this must be verified by an offline test with a fixed, fake `HOME`) |
 | `workers_registry_path` | always `None` — never set, never derived from anything in the manifest |
 | `execution` (`ExecutionConfig`) | `permission_mode=None` — AIDO Code states no permission policy and never chooses one by provider or backend (the manifest carries no `execution:` section, §2). The engine owns the effective policy: an explicit project restriction is never weakened, a worker may declare `permission_mode` in the operator's registry (explicit opt-in), and the default is `standard`. A worker the policy makes unlaunchable is refused by `aido validate` with a clear message |
 | `git` (`GitConfig`) | `base_branch="main"` — the same default `ProjectConfig.load()` already uses when a legacy `aido.yaml`'s own `git:` section is omitted |
@@ -398,7 +385,7 @@ from orchestrator.engine import OrchestratorEngine
 
 engine = OrchestratorEngine(config, worker_registry=registry)
 # or, for the eager-validation constructor call shape:
-# OrchestratorEngine.open(...) is legacy/file-path-only (P13.5) and is
+# OrchestratorEngine.open(...) is legacy/file-path-only and is
 # never used by this path — the plain constructor is the modern seam.
 ```
 
@@ -409,16 +396,15 @@ this plan only supplies *what's available* and *what to do*; nothing in
 
 ## 7. Command behavior
 
-- **`aido-code init . roadmaplab`** (current, pre-M8 binary name):
+- **`aido-code init . roadmaplab`** (current binary name):
   scaffolds `README.md`, `ROADMAP.md` (one placeholder milestone,
   `Status: DRAFT`, structurally valid per §3.1), `aido.yaml` (§2 shape),
   `resources/` (empty, tracked via a short `resources/README.md` stub —
   Git does not track empty directories), then `git init -b main && git
   add . && git commit -m "Initialize AIDO project"` — identical
-  behavior to `ai-dev-orchestrator`'s own P1.1 guided bootstrap
-  (`docs/PROJECT_CONFIG.md` in that project): Git absent or any step
-  failing keeps the scaffold, returns a non-zero exit status, prints the
-  exact manual commands, installs nothing automatically. `aido-code
+  behavior to `ai-dev-orchestrator`'s own guided bootstrap:
+  Git absent or any step failing keeps the scaffold, returns a non-zero
+  exit status, prints the exact manual commands, installs nothing automatically. `aido-code
   validate` succeeds against the fresh `DRAFT` scaffold; `aido-code run`
   refuses cleanly (§3.2) until the milestone is edited to `Status:
   APPROVED`.
@@ -452,7 +438,7 @@ this plan only supplies *what's available* and *what to do*; nothing in
 - **`/workers`, `/workers --probe`**: unchanged code path — because the
   engine is now always constructed with the AIDO global registry
   injected (§6), these commands already show AIDO's own workers with
-  zero additional rendering logic. WI-M1.4-07 must not invent a second,
+  zero additional rendering logic. This must not invent a second,
   parallel "AIDO workers" view — REUSE FIRST.
 - **`/config`**: shows the manifest facts (`project.id`/`name`/
   `workspace`, resolved `roadmap`/`resources` paths, `initial_prompt`),
@@ -466,14 +452,13 @@ this plan only supplies *what's available* and *what to do*; nothing in
   snapshot — never fabricates a WorkItem/MVP status the engine has not
   actually persisted.
 
-## 8. What this contract does not cover (explicitly out of scope for M1.4)
+## 8. What this contract does not cover (explicitly out of scope)
 
-- M2 sessions (`resume`, `/new`, `--continue`/`-c`) — entirely
-  separate, unstarted; see `ROADMAP.md`, M2 (now itself an instance of
-  this grammar's `## Current milestone`).
+- Session commands (`resume`, `/new`, `--continue`/`-c`) — entirely
+  separate; see `ROADMAP.md` for future milestones.
 - A per-project override of `execution.permission_mode`/
   `git.base_branch`.
 - Multiple simultaneously-`APPROVED` milestones, or any notion of
   milestone sequencing beyond "exactly one `Current milestone`" — a
   project advances by editing `ROADMAP.md` to make its next milestone
-  the new `Current milestone` (out of scope to automate in M1.4).
+  the new `Current milestone`.
