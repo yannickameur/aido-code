@@ -59,6 +59,21 @@ the project and provider. The shared HA-AI Ollama system service is unchanged.
 The dedicated user service is `aido-ollama.service`; it starts with the user
 session. User lingering is not enabled by this deployment.
 
+## Worker activity versus terminal heartbeat
+
+The frontend displays `execution.heartbeat` as “still running”. It is
+informational and does not extend any deadline. Worker supervision belongs
+to the installed engine. On engines with the scoped OpenAI/Codex activity
+bridge, progress attributable to the current execution can renew the
+360-second inactivity window even when Ralph is quiet. The absolute request
+limit (900 seconds by default) does not change.
+
+Reinstall both packages together in a fresh environment when qualifying
+this change, and check both `aido version` and `aido-code version`.
+Record the exact wheel sources or commits, since the frontend can remain
+unchanged when only the engine behavior changes. An offline run with a fake
+Codex is sufficient to check supervision; it does not certify a work item.
+
 ## Inference failure and recovery
 
 For an Ollama `prediction aborted, token repeat limit reached` failure:
