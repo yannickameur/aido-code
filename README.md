@@ -48,8 +48,8 @@ released AIDO Code frontend and the current stable engine in a fresh environment
 python3.14 -m venv .venv
 . .venv/bin/activate
 pip install \
-  https://github.com/yannickameur/ai-dev-orchestrator/releases/download/v0.2.16/ai_dev_orchestrator-0.2.16-py3-none-any.whl \
-  https://github.com/yannickameur/aido-code/releases/download/v0.2.10/aido_code-0.2.10-py3-none-any.whl
+  https://github.com/yannickameur/ai-dev-orchestrator/releases/download/v0.2.19/ai_dev_orchestrator-0.2.19-py3-none-any.whl \
+  https://github.com/yannickameur/aido-code/releases/download/v0.2.11/aido_code-0.2.11-py3-none-any.whl
 ```
 
 For rollback, keep the previous AIDO environment and restore its
@@ -80,32 +80,7 @@ aido_code` remain a compatibility alias, kept indefinitely — both
 resolve to the exact same entry point, never a duplicated
 implementation.
 
-```bash
-aido init . myproject   # scaffold a new project (manifest, DRAFT ROADMAP.md, resources/, Git)
-cd myproject
-```
-
-Then:
-
-1. fill in `README.md` (what the project is, for humans);
-2. add any real reference material under `resources/`;
-3. fill in `ROADMAP.md` — objective, acceptance criteria, WorkItems,
-   dependencies, QA (`docs/PROJECT_CONTRACT.md`);
-4. flip the current milestone's `Status:` from `DRAFT` to `APPROVED`
-   once it's ready to execute;
-5. validate:
-   ```bash
-   aido validate   # Current milestone: APPROVED / Executable
-   ```
-6. commit the project definition:
-   ```bash
-   git add README.md ROADMAP.md aido.yaml resources/
-   git commit -m "Define initial project"
-   ```
-7. start governed development:
-   ```bash
-   aido run
-   ```
+[Create and prepare a project](docs/CREATE_PROJECT.md): initialize the repository, add references and acceptance criteria, check workers, and validate before running.
 
 No worker/provider/model configuration ever belongs in the project
 itself. Inside the terminal (`aido` with no arguments):

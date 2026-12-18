@@ -64,6 +64,38 @@ def test_main_dispatches_init_to_run_init(monkeypatch, capsys) -> None:
     assert calls["args"] == ("/tmp/parent", "myproject")
 
 
+def test_main_dispatches_init_with_flutter_to_run_init(monkeypatch, capsys) -> None:
+    calls: dict[str, object] = {}
+
+    def fake_run_init(parent_path: str, project_name: str, *, flutter: bool = False) -> int:
+        calls["args"] = (parent_path, project_name)
+        calls["flutter"] = flutter
+        return 0
+
+    monkeypatch.setattr(entrypoint, "run_init", fake_run_init)
+
+    exit_code = entrypoint.main(["init", "--flutter", "/tmp/parent", "myflutter"])
+
+    assert exit_code == 0
+    assert calls["args"] == ("/tmp/parent", "myflutter")
+    assert calls["flutter"] is True
+
+
+def test_main_init_flutter_flag_position_independent(monkeypatch, capsys) -> None:
+    calls: dict[str, object] = {}
+
+    def fake_run_init(parent_path: str, project_name: str, *, flutter: bool = False) -> int:
+        calls["flutter"] = flutter
+        return 0
+
+    monkeypatch.setattr(entrypoint, "run_init", fake_run_init)
+
+    # --flutter after project name still recognised
+    exit_code = entrypoint.main(["init", "/tmp/parent", "myflutter", "--flutter"])
+    assert exit_code == 0
+    assert calls["flutter"] is True
+
+
 def test_main_init_propagates_nonzero_exit_from_run_init(monkeypatch) -> None:
     monkeypatch.setattr(entrypoint, "run_init", lambda *a, **k: 1)
 
@@ -88,7 +120,7 @@ def test_main_init_wrong_argument_count_reflects_aido_invocation(monkeypatch, ca
 
     assert exit_code != 0
     err = capsys.readouterr().err
-    assert "usage: aido init <parent-path> <project-name>" in err
+    assert "usage: aido init [--flutter] <parent-path> <project-name>" in err
     assert "aido-code" not in err
 
 
@@ -99,7 +131,7 @@ def test_main_init_wrong_argument_count_reflects_aido_code_invocation(monkeypatc
 
     assert exit_code != 0
     err = capsys.readouterr().err
-    assert "usage: aido-code init <parent-path> <project-name>" in err
+    assert "usage: aido-code init [--flutter] <parent-path> <project-name>" in err
 
 
 def test_main_validate_wrong_argument_count_reflects_aido_invocation(monkeypatch, capsys) -> None:
