@@ -117,7 +117,7 @@ def _make_project(tmp_path: Path) -> Path:
 def _set_worker_registry_override(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     xdg_home = tmp_path / "xdg"
     aido_dir = xdg_home / "aido"
-    aido_dir.mkdir(parents=True)
+    aido_dir.mkdir(parents=True, exist_ok=True)
     (aido_dir / "workers.yaml").write_text(REGISTRY_TWO_WORKERS)
     monkeypatch.setenv("XDG_CONFIG_HOME", str(xdg_home))
 
@@ -320,7 +320,41 @@ class TestInitDraftToApprovedLifecycle:
         # user would create one.
         assert entrypoint.main(["init", str(tmp_path), "acceptance-project"]) == 0
         target = tmp_path / "acceptance-project"
+        # Deliberately insufficient configuration: zero provider (no workers
+        # configured) -> readiness blocks launch before any provider contact.
+        xdg_home = tmp_path / "xdg"
+        (xdg_home / "aido").mkdir(parents=True, exist_ok=True)
+        (xdg_home / "aido" / "workers.yaml").write_text("workers: []\n")
+        monkeypatch.setenv("XDG_CONFIG_HOME", str(xdg_home))
+        monkeypatch.chdir(target)
+        capsys.readouterr()
+        assert entrypoint.main(["validate", "--lang", "fr"]) != 0
+        assert "not ready to launch" in capsys.readouterr().err
+        # Readiness record (language: "fr") requires dev+review workers and
+        # QA commands; use --lang fr to match the record's expectation.
         _set_worker_registry_override(tmp_path, monkeypatch)
+        # Add a review worker to the readiness-required registry.
+        (xdg_home / "aido" / "workers.yaml").write_text(
+            dedent(
+                """
+                workers:
+                  - worker_id: alice
+                    display_name: Alice
+                    provider: anthropic
+                    backend: claude_code
+                    capabilities: [development]
+                    profiles:
+                      standard: {quality_tier: STANDARD, model: sonnet}
+                  - worker_id: bob
+                    display_name: Bob
+                    provider: anthropic
+                    backend: claude_code
+                    capabilities: [development, review]
+                    profiles:
+                      standard: {quality_tier: STANDARD, model: opus}
+                """
+            )
+        )
         _pin_fake_home(tmp_path, monkeypatch)
         monkeypatch.chdir(target)
 
@@ -330,10 +364,11 @@ class TestInitDraftToApprovedLifecycle:
 
         original_from_config = entrypoint.EngineClient.from_config
 
+
         # `aido-code validate` on the untouched scaffold: DRAFT, not
-        # executable.
+        # executable. --lang fr matches the readiness record's language.
         capsys.readouterr()
-        assert entrypoint.main(["validate"]) == 0
+        assert entrypoint.main(["validate", "--lang", "fr"]) == 0
         assert capsys.readouterr().out == "VALID\nCurrent milestone: DRAFT\nNot executable.\n"
 
         # `aido-code run` on that same DRAFT project: refused before any
@@ -342,7 +377,7 @@ class TestInitDraftToApprovedLifecycle:
             entrypoint.EngineClient, "from_config",
             lambda *a, **k: pytest.fail("DRAFT run constructed an engine"),
         )
-        assert entrypoint.main(["run"]) != 0
+        assert entrypoint.main(["run", "--lang", "fr"]) != 0
         assert "DRAFT" in capsys.readouterr().err
 
         # Prepare an APPROVED mini milestone. A trivial pyproject.toml is added
@@ -362,7 +397,7 @@ class TestInitDraftToApprovedLifecycle:
         )
         (tmp_path / "outside.md").write_text("outside\n")
         capsys.readouterr()
-        assert entrypoint.main(["validate"]) != 0
+        assert entrypoint.main(["validate", "--lang", "fr"]) != 0
         assert "without '..' traversal" in capsys.readouterr().err
         (target / "ROADMAP.md").write_text(approved_roadmap)
         subprocess.run(["git", "add", "-A"], cwd=target, check=True)
@@ -377,7 +412,7 @@ class TestInitDraftToApprovedLifecycle:
         # `aido-code validate` again: the unchanged aido.yaml and the
         # now-valid ROADMAP.md yield APPROVED and executable.
         capsys.readouterr()
-        assert entrypoint.main(["validate"]) == 0
+        assert entrypoint.main(["validate", "--lang", "fr"]) == 0
         assert capsys.readouterr().out == "VALID\nCurrent milestone: APPROVED\nExecutable.\n"
         assert (target / "aido.yaml").read_text() == manifest_text
 
@@ -405,9 +440,11 @@ class TestInitDraftToApprovedLifecycle:
         monkeypatch.setattr(entrypoint.EngineClient, "from_config", _fake_from_config)
 
         capsys.readouterr()
-        assert entrypoint.main(["run"]) == 0
+        assert entrypoint.main(["run", "--lang", "fr"]) == 0
         run_out = capsys.readouterr().out
-        assert "all_terminal: True" in run_out
+        # --lang fr renders metric labels in French while event kinds and
+        # statuses stay machine-readable (WI-ONB-01 / WI-ONB-03).
+        assert "all_terminal (tout terminé): True" in run_out
         assert "wi-1: completed" in run_out
         assert len(runner.calls) == 2
 

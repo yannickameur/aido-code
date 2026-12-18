@@ -114,6 +114,19 @@ EN: dict[str, str] = {
     "session.cancelled": "Session selection cancelled.",
     "session.invalid": "Invalid session selection.",
     "run.start": "Starting the run.",
+    "flutter.conflict.validate": (
+        "Warning: generated Flutter files are already tracked by Git:\n"
+        "{paths}\n"
+        "Remedy: remove them from the index without deleting them locally, e.g.:\n"
+        "  git rm --cached <path>\n"
+        "No file is removed automatically."
+    ),
+    "flutter.conflict.run": (
+        "Error: the Flutter profile is selected and generated files are already "
+        "tracked by Git:\n{paths}\n"
+        "Remove them from the index before launching (git rm --cached <path>, "
+        "without local deletion). No worker start while the conflict persists."
+    ),
     "status.project": "project",
     "status.session": "session",
     "status.language": "lang",
@@ -276,6 +289,19 @@ FR: dict[str, str] = {
     "session.cancelled": "Sélection de session annulée.",
     "session.invalid": "Sélection de session invalide.",
     "run.start": "Démarrage de l'exécution.",
+    "flutter.conflict.validate": (
+        "Attention: des fichiers générés Flutter sont déjà suivis par Git :\n"
+        "{paths}\n"
+        "Remède: retirez-les de l'index sans les supprimer localement, par exemple :\n"
+        "  git rm --cached <chemin>\n"
+        "Aucun fichier n'est retiré automatiquement."
+    ),
+    "flutter.conflict.run": (
+        "Erreur : le profil Flutter est sélectionné et des fichiers générés sont déjà "
+        "suivis par Git :\n{paths}\n"
+        "Retirez-les de l'index avant de lancer (git rm --cached <chemin>, sans "
+        "suppression locale). Aucun départ worker tant que le conflit persiste."
+    ),
     "status.project": "projet",
     "status.session": "session",
     "status.language": "langue",

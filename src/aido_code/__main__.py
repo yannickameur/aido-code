@@ -12,9 +12,13 @@ from aido_code.engine_client import EngineClient, EngineError, RunResult, WorkIt
 from aido_code.engine_plan import EnginePlanError, build_engine_plan
 from aido_code.intent import Intent, interpret
 from aido_code.project_command import load_project_command_context
-from aido_code.project_init import run_init
+from aido_code.project_init import (
+    flutter_tracked_conflict,
+    run_init,
+)
 from aido_code.project_manifest import ProjectManifestError
 from aido_code.project_resources import ProjectResourcesError
+from aido_code.readiness import ReadinessError, evaluate_readiness, load_readiness_record
 from aido_code.roadmap import RoadmapError
 from aido_code.i18n import LanguageError, reset_interactive_lang, resolve_lang, set_interactive_lang, t
 from aido_code.live_run import INTERRUPTED_NOTICE, LiveRunRenderer, format_diagnostics, run_interruptibly
@@ -72,13 +76,44 @@ def _report_prompt_run(result: RunResult, *, lang: str) -> int:
 def _project_command(command: str, *, prompt: bool = False, lang: str = "en") -> int:
     try:
         context = load_project_command_context("aido.yaml")
+        if context.manifest is not None and context.manifest.resources is not None:
+            record = load_readiness_record(context.manifest.resources)
+            evaluate_readiness(context, record, lang=lang)
+        # Flutter pre-check (shared with the TUI): centralised detection, never
+        # touches the index, generic projects not scanned. The refusal and the
+        # diagnostic are identical for aido run, aido -p run and /run.
+        _flutter_conflict = None
+        if context.manifest is not None:
+            _flutter_conflict = flutter_tracked_conflict(context.manifest.project.workspace)
         if command == "validate":
-            print("VALID")
-            print(f"Current milestone: {context.roadmap.milestone.status}")
-            print("Executable." if context.roadmap.milestone.is_executable else "Not executable.")
+            if _flutter_conflict is not None:
+                # Blocked by a tracked Flutter cache: do not announce VALID
+                # or executable, only the diagnostic refusal.
+                print(f"Current milestone: {context.roadmap.milestone.status}")
+                print("Not executable.")
+                paths = "\n".join(f"  {p}" for p in _flutter_conflict)
+                print(
+                    t("flutter.conflict.validate", lang=lang, paths=paths),
+                    file=sys.stderr,
+                )
+            else:
+                print("VALID")
+                print(f"Current milestone: {context.roadmap.milestone.status}")
+                print(
+                    "Executable."
+                    if context.roadmap.milestone.is_executable
+                    else "Not executable."
+                )
             return 0
         if not context.roadmap.milestone.is_executable:
             print("Error: Current milestone is DRAFT. Not executable.", file=sys.stderr)
+            return 1
+        if _flutter_conflict is not None:
+            paths = "\n".join(f"  {p}" for p in _flutter_conflict)
+            print(
+                t("flutter.conflict.run", lang=lang, paths=paths),
+                file=sys.stderr,
+            )
             return 1
         plan = build_engine_plan(context.manifest, context.roadmap, context.resources)
         stdin = _isolated_stdin() if prompt else nullcontext()
@@ -92,7 +127,8 @@ def _project_command(command: str, *, prompt: bool = False, lang: str = "en") ->
                 print(format_run(result, include_events=False, lang=lang))
         return _report_prompt_run(result, lang=lang) if prompt else 0
     except (ProjectManifestError, RoadmapError, ProjectResourcesError,
-            WorkerRegistryError, EnginePlanError, EngineError, OSError, ValueError) as exc:
+            WorkerRegistryError, EnginePlanError, EngineError, ReadinessError,
+            OSError, ValueError) as exc:
         print(f"Error: {sanitize_for_terminal(exc) if prompt else exc}", file=sys.stderr)
         return 1
 
@@ -216,14 +252,21 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     if argv and argv[0] == "init":
-        if len(argv) != 3:
+        flutter = False
+        args = argv[1:]
+        if "--flutter" in args:
+            flutter = True
+            args.remove("--flutter")
+        if len(args) != 2:
             print(
-                f"Error: usage: {prog} init <parent-path> <project-name>",
+                f"Error: usage: {prog} init [--flutter] <parent-path> <project-name>",
                 file=sys.stderr,
             )
             return 2
         try:
-            return run_init(argv[1], argv[2])
+            if flutter:
+                return run_init(args[0], args[1], flutter=True)
+            return run_init(args[0], args[1])
         except (OSError, ValueError) as exc:
             print(f"Error: could not initialize project: {exc}", file=sys.stderr)
             return 1
@@ -232,7 +275,7 @@ def main(argv: list[str] | None = None) -> int:
         if len(argv) != 1:
             print(f"Error: usage: {prog} {argv[0]}", file=sys.stderr)
             return 2
-        return _project_command(argv[0])
+        return _project_command(argv[0], lang=lang)
 
     if argv and argv[0] == "status":
         if len(argv) == 1:

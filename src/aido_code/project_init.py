@@ -37,7 +37,11 @@ from pathlib import Path
 
 import yaml
 
-__all__ = ["run_init"]
+__all__ = [
+    "run_init",
+    "has_flutter_gitignore",
+    "detect_tracked_flutter_files",
+]
 
 # Same "one safe directory-name component" shape ai-dev-orchestrator's
 # own orchestrator.cli._scaffold_project uses: the first character must
@@ -49,6 +53,17 @@ __all__ = ["run_init"]
 _PROJECT_NAME_RE = re.compile(r"[^\W_][\w .-]*")
 
 _GITIGNORE = "/.ralph/\n.env\n.env.*\n"
+
+# Flutter-generated outputs, added only when the explicit --flutter profile
+# is selected at init time. Generic rules above are always kept.
+_FLUTTER_GITIGNORE_RULES = (
+    "# Flutter (profil explicite — ignorés avant le premier commit)\n"
+    "/build/\n"
+    "/.dart_tool/\n"
+    "/.idea/\n"
+    "*.iml\n"
+    "/.flutter-plugins-dependencies\n"
+)
 
 _README_TEMPLATE = """# {name}
 
@@ -81,6 +96,17 @@ is inert — AIDO never treats it as normative just because it exists on
 disk (see the AIDO Code repository's docs/PROJECT_CONTRACT.md, §5).
 """
 
+_READINESS_TEMPLATE = """\
+schema_version: 1
+# Optional: uncomment to require a launch language (fr or en).
+# language: fr
+visual_review:
+  # Set required: true for a UI project, then add references (mock-ups under
+  # resources/), manual_reviewer and evidence.
+  required: false
+  references: []
+"""
+
 _ROADMAP_TEMPLATE = """# ROADMAP — {name}
 
 ## Current milestone
@@ -104,6 +130,15 @@ Capabilities: development
 
 Acceptance criteria:
 - TODO: state, concretely, what "done" means for this WorkItem.
+
+### QA
+
+#### QA-01 — Tests
+
+Kind: unit_test
+Required: true
+Timeout: 600
+Argv: ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider"]
 """
 
 
@@ -183,11 +218,18 @@ def _run_git_bootstrap(target: Path) -> bool:
     return True
 
 
-def run_init(parent_path: str, project_name: str) -> int:
+def run_init(parent_path: str, project_name: str, *, flutter: bool = False) -> int:
     """Scaffolds and Git-bootstraps a new AIDO project. Returns a process
     exit code — ``0`` on full success, non-zero on target validation or
     Git failure. Filesystem errors are handled by the CLI entry point.
-    Fail-closed: a rejected target is never partially written to."""
+    Fail-closed: a rejected target is never partially written to.
+
+    When ``flutter`` is true, Flutter-generated output rules
+    (``/build/``, ``/.dart_tool/``, ``/.idea/``, ``*.iml``,
+    ``/.flutter-plugins-dependencies``) are appended to the generic
+    ``.gitignore`` rules before the first commit. Generic rules are always
+    kept; sources, tests, resources and ``pubspec.lock`` remain tracked.
+    """
     if not _validate_project_name(project_name):
         print(
             f"Error: project-name {project_name!r} must be a single, safe directory name "
@@ -212,20 +254,24 @@ def run_init(parent_path: str, project_name: str) -> int:
     resources_dir.mkdir(exist_ok=True)
 
     project_id = _sanitize_project_id(project_name)
-    (target / ".gitignore").write_text(_GITIGNORE, encoding="utf-8")
+    gitignore_content = _GITIGNORE
+    if flutter:
+        gitignore_content += _FLUTTER_GITIGNORE_RULES
+    (target / ".gitignore").write_text(gitignore_content, encoding="utf-8")
     (target / "README.md").write_text(_README_TEMPLATE.format(name=project_name), encoding="utf-8")
     (target / "ROADMAP.md").write_text(_ROADMAP_TEMPLATE.format(name=project_name), encoding="utf-8")
     (target / "aido.yaml").write_text(
         _manifest_content(project_id=project_id, project_name=project_name), encoding="utf-8",
     )
     (resources_dir / "README.md").write_text(_RESOURCES_README, encoding="utf-8")
+    (resources_dir / "readiness.yaml").write_text(_READINESS_TEMPLATE, encoding="utf-8")
 
     if not _run_git_bootstrap(target):
         return 1
 
     print(f"AIDO — project initialized\n\nProject: {project_name}\nDirectory: {target}")
     print("Git: initialized on branch main\nInitial commit: created")
-    print("\nFiles created:\n  .gitignore\n  README.md\n  ROADMAP.md\n  aido.yaml\n  resources/README.md")
+    print("\nFiles created:\n  .gitignore\n  README.md\n  ROADMAP.md\n  aido.yaml\n  resources/README.md\n  resources/readiness.yaml")
     print(
         f"\nNext steps:\n\n"
         f"1. cd {shlex.quote(str(target))}\n\n"
@@ -235,3 +281,64 @@ def run_init(parent_path: str, project_name: str) -> int:
         "4. Edit aido.yaml if needed (project id/name/workspace/initial_prompt).\n"
     )
     return 0
+
+
+# Flutter-generated output paths whose presence in the git index must be
+# signalled (never auto-removed). Anchored at repository root, matching the
+# .gitignore rules added by the explicit --flutter profile.
+_FLUTTER_TRACKED_PATTERNS = (
+    "build/",
+    ".dart_tool/",
+    ".idea/",
+    ".flutter-plugins-dependencies",
+)
+
+
+def has_flutter_gitignore(workspace: Path) -> bool:
+    """Return True when the workspace's .gitignore contains the explicit
+    Flutter profile rules (recognised by its marker comment)."""
+    gitignore = workspace / ".gitignore"
+    if not gitignore.is_file():
+        return False
+    return "profil explicite" in gitignore.read_text(encoding="utf-8")
+
+
+def flutter_tracked_conflict(workspace: Path) -> list[str] | None:
+    """Central Flutter pre-check: return the git-tracked Flutter-generated
+    paths when the workspace uses the explicit Flutter profile, else None.
+
+    Never modifies the index, never removes files, never rewrites history.
+    Generic projects (no Flutter .gitignore profile) are not scanned and
+    yield None. Git absent or not a repository yields None (caller decides).
+    """
+    if not has_flutter_gitignore(workspace):
+        return None
+    tracked = detect_tracked_flutter_files(workspace)
+    return tracked or None
+
+
+def detect_tracked_flutter_files(workspace: Path) -> list[str]:
+    """Return the list of git-tracked paths that match Flutter-generated
+    output patterns (build/, .dart_tool/, .idea/, *.iml,
+    .flutter-plugins-dependencies). Empty list when none are tracked.
+
+    Never modifies the index, never removes files, never rewrites history.
+    Git absent or not a repository yields an empty list (caller decides).
+    """
+    git = shutil.which("git")
+    if git is None:
+        return []
+    try:
+        result = subprocess.run(
+            [git, "ls-files", "-z"], cwd=workspace, check=True, capture_output=True, text=True, timeout=30,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return []
+    tracked = [p for p in result.stdout.split("\0") if p]
+    matches: list[str] = []
+    for path in tracked:
+        if any(path.startswith(pattern) for pattern in _FLUTTER_TRACKED_PATTERNS):
+            matches.append(path)
+        elif path.endswith(".iml"):
+            matches.append(path)
+    return sorted(set(matches))

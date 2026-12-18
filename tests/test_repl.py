@@ -118,8 +118,7 @@ def _approve_milestone(project_dir: Path) -> None:
 
 def _approve_milestone_with_passing_qa(project_dir: Path) -> None:
     """Same as ``_approve_milestone()``, plus a trivially-passing QA
-    command: the bare ``aido-code init`` scaffold has no ``### QA``
-    section at all, and an offline persisted ``.run()`` needs one so
+    command: the scaffold's QA command is a real pytest run, and an offline persisted ``.run()`` needs one so
     ``DEV A -> DEV B -> QA`` genuinely reaches ``completed`` rather than
     exhausting rework attempts on a QA misconfiguration. Also drops a
     ``pyproject.toml`` stack marker (``InternalQAEngine.stack_supported()``
@@ -127,13 +126,9 @@ def _approve_milestone_with_passing_qa(project_dir: Path) -> None:
     ``init_git_repo()`` writes for every other offline `.run()` fixture."""
     roadmap_path = project_dir / "ROADMAP.md"
     text = roadmap_path.read_text().replace("Status: DRAFT", "Status: APPROVED")
-    text += (
-        "\n### QA\n\n"
-        "#### QA-01 — Tests\n\n"
-        "Kind: unit_test\n"
-        "Required: true\n"
-        "Timeout: 300\n"
-        f'Argv: ["{sys.executable}", "-c", "pass"]\n'
+    text = text.replace(
+        'Argv: ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider"]',
+        f'Argv: ["{sys.executable}", "-c", "pass"]',
     )
     roadmap_path.write_text(text, encoding="utf-8")
     (project_dir / "pyproject.toml").write_text("[tool.pytest.ini_options]\n", encoding="utf-8")
@@ -522,7 +517,7 @@ class TestConfig:
         assert "providers: anthropic" in transcript
         assert "permission_mode: PER_WORKER" in transcript
         assert "base_branch: main" in transcript
-        assert "qa_commands: 0" in transcript
+        assert "qa_commands: 1" in transcript
         assert "schema_version" not in transcript
         assert "Traceback" not in transcript
 

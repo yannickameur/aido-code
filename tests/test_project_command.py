@@ -50,6 +50,40 @@ def _approve(target: Path) -> None:
     )
 
 
+
+def _set_dev_review_registry(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Configure AIDO's global worker registry with one development and one
+    review worker, and pin a fake HOME so tests never touch the host config."""
+    xdg_home = tmp_path / "xdg"
+    aido_dir = xdg_home / "aido"
+    aido_dir.mkdir(parents=True)
+    (aido_dir / "workers.yaml").write_text(
+        dedent(
+            """
+            workers:
+              - worker_id: alice
+                display_name: Alice
+                provider: anthropic
+                backend: claude_code
+                capabilities: [development]
+                profiles:
+                  standard: {quality_tier: STANDARD, model: sonnet}
+              - worker_id: bob
+                display_name: Bob
+                provider: anthropic
+                backend: claude_code
+                capabilities: [review]
+                profiles:
+                  standard: {quality_tier: STANDARD, model: sonnet}
+            """
+        )
+    )
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(xdg_home))
+    fake_home = tmp_path / "fake-home"
+    fake_home.mkdir()
+    monkeypatch.setenv("HOME", str(fake_home))
+
+
 class TestLoadProjectCommandContext:
     def test_loads_manifest_roadmap_resources_and_registry_in_order(self, tmp_path: Path) -> None:
         target = _init(tmp_path)
@@ -175,13 +209,32 @@ class TestValidateRefusesUnlaunchableProfiles:
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str],
     ) -> None:
         target = _init(tmp_path)
-        override = tmp_path / "xdg" / "aido" / "workers.yaml"
-        override.parent.mkdir(parents=True)
-        override.write_text(UNLAUNCHABLE_PROFILE_OVERRIDE.replace("reasoning_effort: high", ""))
-        monkeypatch.setenv("XDG_CONFIG_HOME", str(override.parent.parent))
+        # Point AIDO's global registry at the workers.yaml this test writes
+        # (vivi dev + bob review), then overwrite it with that registry.
+        xdg_home = tmp_path / "xdg"
+        aido_dir = xdg_home / "aido"
+        aido_dir.mkdir(parents=True)
+        override = aido_dir / "workers.yaml"
+        override.write_text(
+            UNLAUNCHABLE_PROFILE_OVERRIDE.replace("reasoning_effort: high", "")
+            + "\n"
+            + (
+                "  - worker_id: bob\n"
+                "    display_name: Bob\n"
+                "    enabled: true\n"
+                "    provider: anthropic\n"
+                "    backend: claude_code\n"
+                "    capabilities: [review]\n"
+                "    profiles:\n"
+                "      standard: {quality_tier: STANDARD, model: sonnet}\n"
+                "    default_profile_id: standard\n"
+                "    estimator_profile_id: standard\n"
+            )
+        )
+        monkeypatch.setenv("XDG_CONFIG_HOME", str(xdg_home))
         monkeypatch.chdir(target)
 
-        assert entrypoint.main(["validate"]) == 0
+        assert entrypoint.main(["validate", "--lang", "fr"]) == 0
         assert "\nVALID\n" in capsys.readouterr().out
 
 
@@ -195,11 +248,35 @@ class TestValidateCommand:
         override.parent.mkdir(parents=True)
         example = Path(__file__).resolve().parent.parent / "examples" / "bmax-workers.yaml"
         override.write_text(example.read_text())
+        # The readiness check needs a worker with the `review` capability;
+        # bmax-workers.yaml's qwen_reviewer only has `development`, so add
+        # `review` to it for this test's readiness evaluation.
+        bmax_text = override.read_text(encoding="utf-8")
+        bmax_text = bmax_text.replace(
+            "  - worker_id: qwen_reviewer\n"
+            "    display_name: Qwen Reviewer\n"
+            "    enabled: true\n"
+            "    provider: ollama\n"
+            "    backend: codex\n"
+            "    priority: 109\n\n"
+            "    capabilities:\n"
+            "      - development",
+            "  - worker_id: qwen_reviewer\n"
+            "    display_name: Qwen Reviewer\n"
+            "    enabled: true\n"
+            "    provider: ollama\n"
+            "    backend: codex\n"
+            "    priority: 109\n\n"
+            "    capabilities:\n"
+            "      - development\n"
+            "      - review",
+        )
+        override.write_text(bmax_text, encoding="utf-8")
         monkeypatch.setenv("XDG_CONFIG_HOME", str(override.parent.parent))
         monkeypatch.chdir(target)
         capsys.readouterr()
 
-        assert entrypoint.main(["validate"]) == 0
+        assert entrypoint.main(["validate", "--lang", "fr"]) == 0
         assert capsys.readouterr().out == "VALID\nCurrent milestone: DRAFT\nNot executable.\n"
         context = load_project_command_context(target / "aido.yaml")
         assert context.worker_registry.selection_policy.preferred_provider == "ollama"
@@ -211,10 +288,11 @@ class TestValidateCommand:
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str],
     ) -> None:
         target = _init(tmp_path)
+        _set_dev_review_registry(tmp_path, monkeypatch)
         capsys.readouterr()
         monkeypatch.chdir(target)
 
-        assert entrypoint.main(["validate"]) == 0
+        assert entrypoint.main(["validate", "--lang", "fr"]) == 0
         assert capsys.readouterr().out == "VALID\nCurrent milestone: DRAFT\nNot executable.\n"
 
     def test_approved_reports_executable(
@@ -222,10 +300,11 @@ class TestValidateCommand:
     ) -> None:
         target = _init(tmp_path)
         _approve(target)
+        _set_dev_review_registry(tmp_path, monkeypatch)
         capsys.readouterr()
         monkeypatch.chdir(target)
 
-        assert entrypoint.main(["validate"]) == 0
+        assert entrypoint.main(["validate", "--lang", "fr"]) == 0
         assert capsys.readouterr().out == "VALID\nCurrent milestone: APPROVED\nExecutable.\n"
 
     def test_never_constructs_an_engine_or_provider(
@@ -233,13 +312,14 @@ class TestValidateCommand:
     ) -> None:
         target = _init(tmp_path)
         _approve(target)
+        _set_dev_review_registry(tmp_path, monkeypatch)
         monkeypatch.chdir(target)
         monkeypatch.setattr(
             entrypoint.EngineClient, "from_config",
             lambda *args, **kwargs: pytest.fail("validate constructed an engine"),
         )
 
-        assert entrypoint.main(["validate"]) == 0
+        assert entrypoint.main(["validate", "--lang", "fr"]) == 0
 
     def test_invalid_manifest_fails_with_nonzero_exit(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str],

@@ -4,9 +4,11 @@ from __future__ import annotations
 
 from io import StringIO
 from pathlib import Path
+from textwrap import dedent
 
 import pytest
 
+from aido_code.i18n import set_interactive_lang
 from aido_code.project_init import run_init
 from aido_code.repl import run
 from aido_code.session import Session, SessionStore
@@ -19,21 +21,66 @@ def _commands(session: Session, commands: str) -> str:
     return output.getvalue()
 
 
+def _set_dev_review_registry(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Configure AIDO's global worker registry with one development and one
+    review worker, and pin a fake HOME."""
+    xdg_home = tmp_path / "xdg"
+    aido_dir = xdg_home / "aido"
+    aido_dir.mkdir(parents=True)
+    (aido_dir / "workers.yaml").write_text(
+        dedent(
+            """
+            workers:
+              - worker_id: alice
+                display_name: Alice
+                provider: anthropic
+                backend: claude_code
+                capabilities: [development]
+                profiles:
+                  standard: {quality_tier: STANDARD, model: sonnet}
+              - worker_id: bob
+                display_name: Bob
+                provider: anthropic
+                backend: claude_code
+                capabilities: [review]
+                profiles:
+                  standard: {quality_tier: STANDARD, model: sonnet}
+            """
+        )
+    )
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(xdg_home))
+    fake_home = tmp_path / "fake-home"
+    fake_home.mkdir()
+    monkeypatch.setenv("HOME", str(fake_home))
+
+
 def test_resumed_project_uses_saved_path_and_reads_current_files(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     assert run_init(str(tmp_path), "bound") == 0
     project = tmp_path / "bound"
+    _set_dev_review_registry(tmp_path, monkeypatch)
+    monkeypatch.setenv("AIDO_LANG", "fr")
     store = SessionStore(tmp_path / "sessions")
     session = store.create(project)
     elsewhere = tmp_path / "elsewhere"
     elsewhere.mkdir()
     monkeypatch.chdir(elsewhere)
 
-    resumed = store.resume(session.session_id)
-    assert resumed.project_path == str(project)
-    assert "Configuration is valid." in _commands(resumed, "/validate\n")
-    assert "current_milestone_status: DRAFT" in _commands(resumed, "/config\n")
+    token = set_interactive_lang("fr")
+    try:
+        resumed = store.resume(session.session_id)
+        assert resumed.project_path == str(project)
+        assert "Configuration is valid." in _commands(resumed, "/validate\n")
+        assert "current_milestone_status: DRAFT" in _commands(resumed, "/config\n")
+    finally:
+        from aido_code.i18n import reset_interactive_lang
+
+        reset_interactive_lang(token)
+
+    roadmap = project / "ROADMAP.md"
+    roadmap.write_text(roadmap.read_text().replace("Status: DRAFT", "Status: APPROVED"))
+    assert "current_milestone_status: APPROVED" in _commands(resumed, "/config\n")
 
     roadmap = project / "ROADMAP.md"
     roadmap.write_text(roadmap.read_text().replace("Status: DRAFT", "Status: APPROVED"))

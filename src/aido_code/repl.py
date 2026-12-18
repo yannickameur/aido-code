@@ -52,8 +52,10 @@ from aido_code.engine_plan import EnginePlanError, build_engine_plan
 from aido_code.i18n import event_label, interactive_lang, t
 from aido_code.intent import Intent, interpret
 from aido_code.project_command import ProjectCommandContext, load_project_command_context
+from aido_code.project_init import flutter_tracked_conflict
 from aido_code.project_manifest import ProjectManifestError
 from aido_code.project_resources import ProjectResourcesError
+from aido_code.readiness import ReadinessError, evaluate_readiness, load_readiness_record
 from aido_code.roadmap import CurrentMilestone, RoadmapError
 from aido_code.session import Session, SessionError, SessionProjectError, SessionStore, project_manifest_path
 from aido_code.session_commands import pick_session, resume_selected
@@ -370,6 +372,7 @@ _PROJECT_COMMAND_ERRORS: tuple[type[Exception], ...] = (
     WorkerRegistryError,
     EnginePlanError,
     EngineError,
+    ReadinessError,
     OSError,
     ValueError,
 )
@@ -473,7 +476,67 @@ def _live_sink(output_stream: TextIO | None, lang: str = "en", event_sink: objec
     return LiveRunRenderer(output_stream, lang=lang)
 
 
-def _run_validate(config_path: str) -> str:
+def _readiness_blocker(config_path: str, lang: str) -> str | None:
+    """Opt-in readiness gate for the engine-direct entry points.
+
+    Returns the blocker text, or None when the project is ready or has no
+    readiness record (legacy behaviour; load errors are left to the engine).
+    """
+    try:
+        context = load_project_command_context(config_path)
+    except _PROJECT_COMMAND_ERRORS:
+        return None
+    try:
+        if context.manifest is not None and context.manifest.resources is not None:
+            evaluate_readiness(context, load_readiness_record(context.manifest.resources), lang=lang)
+    except ReadinessError as exc:
+        return str(exc)
+    return None
+
+
+def _flutter_message(
+    context: ProjectCommandContext, *, lang: str, kind: str
+) -> str | None:
+    """Flutter pre-check refusal/diagnostic for a loaded project context.
+
+    Returns the rendered refusal/diagnostic, or None when the project is
+    clear. Generic projects (no Flutter .gitignore profile) are never
+    scanned. Never touches the index.
+    """
+    if context.manifest is None:
+        return None
+    conflict = flutter_tracked_conflict(context.manifest.project.workspace)
+    if conflict is None:
+        return None
+    paths = "\n".join(f"  {p}" for p in conflict)
+    return t(f"flutter.conflict.{kind}", lang=lang, paths=paths)
+
+
+def _flutter_blocker(
+    config_path: str, *, lang: str, kind: str
+) -> str | None:
+    """Flutter pre-check refusal/diagnostic for the engine-direct entry
+    points (/validate /run outside a session).
+
+    Returns the rendered refusal/diagnostic, or None when the project is
+    clear. Legacy projects whose modern context cannot be loaded keep their
+    existing contract (None); generic projects are never scanned. Never
+    touches the index.
+    """
+    try:
+        context = load_project_command_context(config_path)
+    except _PROJECT_COMMAND_ERRORS:
+        return None
+    return _flutter_message(context, lang=lang, kind=kind)
+
+
+def _run_validate(config_path: str, *, lang: str = "en") -> str:
+    blocker = _readiness_blocker(config_path, lang)
+    if blocker is not None:
+        return f"Validation failed: {blocker}"
+    flutter = _flutter_blocker(config_path, lang=lang, kind="validate")
+    if flutter is not None:
+        return flutter
     try:
         with EngineClient.open(config_path) as client:
             client.validate()
@@ -492,6 +555,12 @@ def _run_run(
     interrupt: object | None = None,
     event_sink: object | None = None,
 ) -> str:
+    blocker = _readiness_blocker(config_path, lang)
+    if blocker is not None:
+        return f"Error: {blocker}"
+    flutter = _flutter_blocker(config_path, lang=lang, kind="run")
+    if flutter is not None:
+        return flutter
     try:
         with EngineClient.open(
             config_path, provider_adapters=provider_adapters, subprocess_runner=subprocess_runner,
@@ -505,9 +574,15 @@ def _run_run(
     return format_run(result, include_events=output_stream is None, lang=lang)
 
 
-def _run_session_validate(config_path: str) -> str:
+def _run_session_validate(config_path: str, *, lang: str = "en") -> str:
     try:
-        load_project_command_context(config_path)
+        context = load_project_command_context(config_path)
+        if context.manifest is not None and context.manifest.resources is not None:
+            record = load_readiness_record(context.manifest.resources)
+            evaluate_readiness(context, record, lang=lang)
+        flutter = _flutter_message(context, lang=lang, kind="validate")
+        if flutter is not None:
+            return flutter
     except _PROJECT_COMMAND_ERRORS as exc:
         return f"Validation failed: {exc}"
     return "Configuration is valid."
@@ -525,8 +600,14 @@ def _run_session_project(
 ) -> str:
     try:
         context = load_project_command_context(config_path)
+        if context.manifest is not None and context.manifest.resources is not None:
+            record = load_readiness_record(context.manifest.resources)
+            evaluate_readiness(context, record, lang=lang)
         if not context.roadmap.milestone.is_executable:
             return "Error: Current milestone is DRAFT. Not executable."
+        flutter = _flutter_message(context, lang=lang, kind="run")
+        if flutter is not None:
+            return flutter
         plan = build_engine_plan(context.manifest, context.roadmap, context.resources)
         with EngineClient.from_config(
             plan, worker_registry=context.worker_registry,
@@ -729,7 +810,7 @@ def dispatch_line(
         output_stream.write(_run_config(config_path) + "\n")
     elif command == "/validate":
         output_stream.write(
-            (_run_session_validate(config_path) if state.session is not None else _run_validate(config_path)) + "\n"
+            (_run_session_validate(config_path, lang=lang) if state.session is not None else _run_validate(config_path, lang=lang)) + "\n"
         )
     elif command == "/run":
         if show_run_start and lang != "en":

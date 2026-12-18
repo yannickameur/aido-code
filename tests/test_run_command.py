@@ -505,3 +505,84 @@ def test_failed_gate_keeps_changes_off_main(tmp_path, monkeypatch, capsys, failu
         assert "[qa.pass]" in err
         assert "delivery blocked by git governance" in err
         assert out == ""
+
+
+@pytest.mark.parametrize("command", ["run", "validate"])
+@pytest.mark.parametrize(
+    "argv_extra, env, expected",
+    [
+        ([], None, "en"),
+        (["--lang", "fr"], None, "fr"),
+        (["--lang=en"], "fr", "en"),
+        ([], "fr", "fr"),
+    ],
+)
+def test_direct_command_hands_effective_lang_to_project_command(
+    monkeypatch, command, argv_extra, env, expected,
+):
+    seen: dict[str, object] = {}
+
+    def fake(cmd, *, prompt=False, lang="en"):
+        seen.update(cmd=cmd, prompt=prompt, lang=lang)
+        return 0
+
+    monkeypatch.setattr(entrypoint, "_project_command", fake)
+    monkeypatch.delenv("AIDO_LANG", raising=False)
+    if env:
+        monkeypatch.setenv("AIDO_LANG", env)
+
+    assert entrypoint.main([command, *argv_extra]) == 0
+    assert seen == {"cmd": command, "prompt": False, "lang": expected}
+
+
+class TestDirectRunRendersEffectiveLanguage:
+    """End-to-end rendering through the public entry point, in a disposable
+    repository with simulated engine events: ``aido run --lang fr`` and
+    ``aido run --lang en`` must render progress and final output in the
+    effective language while event ids and raw tool output stay unchanged."""
+
+    @pytest.mark.parametrize("lang,summary_title,work_items_header,event_label", [
+        ("fr", "Résumé de l'exécution", "tâches :", "Tâche terminée"),
+        ("en", None, "work items:", None),
+    ])
+    def test_run_renders_effective_lang_end_to_end(
+        self, tmp_path, monkeypatch, capsys, lang, summary_title, work_items_header,
+        event_label,
+    ):
+        target = _make_project(tmp_path, status="APPROVED")
+        _set_worker_registry_override(tmp_path, monkeypatch)
+        monkeypatch.chdir(target)
+
+        wait = WaitSnapshot("historical", "development", "2026-01-01T00:00:00Z", ("anthropic",))
+        items = (WorkItemSnapshot("wi-1", "completed", None, wait=wait),)
+        events = (
+            SimpleNamespace(kind="work_item.completed", work_item_id="wi-1",
+                            worker_display_name="Alice", payload={"sha": "abc123"}),
+        )
+        result = RunResult(1, True, False, items, events=events)
+
+        def fake_run(**kw):
+            sink = kw.get("on_event")
+            if sink is not None:
+                for event in events:
+                    sink(event)
+            return result
+
+        monkeypatch.setattr(
+            EngineClient, "from_config",
+            lambda *a, **k: nullcontext(SimpleNamespace(run=fake_run)),
+        )
+
+        assert entrypoint.main(["run", "--lang", lang]) == 0
+        out, err = capsys.readouterr()
+        if summary_title is not None:
+            assert summary_title in out
+        assert work_items_header in out
+        if event_label is not None:
+            assert event_label in out
+        # Event ids and raw output are never translated.
+        assert "[work_item.completed]" in out
+        assert "wi-1" in out
+        assert "abc123" in out
+        # Direct run: progress + final summary on stdout, nothing on stderr.
+        assert err == ""
