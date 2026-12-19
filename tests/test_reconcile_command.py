@@ -92,6 +92,7 @@ def test_refusal_is_reported_without_traceback(merged_outside_aido, capsys):
     ["reconcile", "wi-1", "--reason", "  "],
     ["reconcile", "wi-1", "wi-2", "--dry-run"],
     ["reconcile", "wi-1", "--force"],
+    ["reconcile", "wi-1", "--reason", "--requalify-with-merged-checks"],
 ])
 def test_usage_errors(argv, capsys):
     assert entrypoint.main(argv) == 2

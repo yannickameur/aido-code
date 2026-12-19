@@ -91,9 +91,9 @@ aido reconcile wi-1 --dry-run      # prévol : aucune écriture
 Le prévol répond `ready`, `already_integrated`, un refus motivé, ou `requalification_required` (code de sortie 3).
 
 - `ready` : `aido reconcile wi-1 --reason "fusion manuelle après relecture"`.
-- `requalification_required` : `main` contient autre chose que ce que la QA a évalué. Lisez la liste des fichiers, puis relancez la QA sur `main` avec `--requalify --reason "..."`. Aucun worker n'est lancé.
-- Un contrôle QA (commande ou test protégé) a changé : relisez ce changement avant d'ajouter `--accept-changed-checks`, car les nouveaux contrôles font alors foi.
+- `requalification_required` : `main` contient autre chose que ce que la QA a évalué. Relisez les fichiers listés, puis lancez `aido reconcile wi-1 --requalify-with-merged-checks --reason "..."`. La QA est rejouée sur `main`, sans worker. Les commandes et scripts de contrôle **de `main`** font alors foi : un contrôle affaibli passerait.
 - La nouvelle QA échoue : le lot reste bloqué. Corrigez `main` par un commit, puis recommencez.
+- Refus « changes of the candidate are missing » : la fusion a perdu une partie du travail (`merge -s ours`, revert). Rétablissez-la sur `main`.
 
 Contrôle : `aido status` doit afficher le lot `completed`, et `git tag -l 'feature/wi-1/done'` doit montrer le tag.
 

@@ -134,20 +134,20 @@ def _project_command(command: str, *, prompt: bool = False, lang: str = "en") ->
 
 
 _RECONCILE_USAGE = (
-    "reconcile <work-item-id> (--dry-run | --reason <text>) [--requalify] [--accept-changed-checks]"
+    "reconcile <work-item-id> (--dry-run | --reason <text>) [--requalify-with-merged-checks]"
 )
 
 
 def _parse_reconcile(args: list[str]) -> dict | None:
     """``None`` for any usage error."""
-    options: dict = {"reason": None, "dry_run": False, "requalify": False, "accept_changed_checks": False}
+    options: dict = {"reason": None, "dry_run": False, "requalify_with_merged_checks": False}
     ids: list[str] = []
     rest = list(args)
     while rest:
         arg = rest.pop(0)
-        if arg in ("--dry-run", "--requalify", "--accept-changed-checks"):
+        if arg in ("--dry-run", "--requalify-with-merged-checks"):
             options[arg[2:].replace("-", "_")] = True
-        elif arg == "--reason" and rest:
+        elif arg == "--reason" and rest and not rest[0].startswith("-"):
             options["reason"] = rest.pop(0)
         elif arg.startswith("--reason="):
             options["reason"] = arg[len("--reason="):]
@@ -183,13 +183,11 @@ def _reconcile_command(*, work_item_id: str, **options) -> int:
         print(f"  QA PASS recorded on: {safe(result.qa_sha)}")
     if result.incident:
         print(f"  recorded incident:   {safe(result.incident)}")
-    for label, values in (("differs from candidate", result.differing_files),
-                          ("changed QA checks", result.changed_checks)):
-        if values:
-            print(f"  {label}: {', '.join(safe(v) for v in values)}")
+    if result.differing_files:
+        print(f"  differs from candidate: {', '.join(safe(f) for f in result.differing_files)}")
     if result.outcome == "requalification_required":
-        flags = "--requalify" + (" --accept-changed-checks" if result.changed_checks else "")
-        print(f"A new QA run on the integrated commit is required: {flags}")
+        print("A new QA run on the integrated commit is required. Review these files, "
+              "then use --requalify-with-merged-checks.")
         return 3
     if options["dry_run"]:
         print("Preflight only: nothing was written.")

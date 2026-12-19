@@ -22,7 +22,7 @@ internal-only.
 | `validate` | Implemented (CLI-level; also `/validate` in the REPL) | Manifest + roadmap + resources + AIDO registry validation | No |
 | `run` | Implemented (CLI-level; also `/run` in the REPL) | Start or resume project execution, requires `Status: APPROVED` | Potentially |
 | `status` | Implemented (CLI-level; also `/status` in the REPL) | Same rendering as `/status` below, one shared implementation | No |
-| `reconcile <work-item-id> (--dry-run \| --reason <text>) [--requalify] [--accept-changed-checks]` | Implemented | Record a QA-passed candidate merged by hand after a base divergence; exit 0 ready/done, 3 new QA required, 1 refused, 2 usage | No |
+| `reconcile <work-item-id> (--dry-run \| --reason <text>) [--requalify-with-merged-checks]` | Implemented | Record a QA-passed candidate merged by hand after a base divergence; exit 0 ready/done, 3 new QA required, 1 refused, 2 usage | No |
 | `version`, `v` | Implemented | Read installed AIDO Code, engine and Python versions; no project required | No |
 | `status --probe` | Implemented (CLI-level; also `/status --probe` in the REPL) | Same rendering as `/status --probe` below, one shared implementation | Yes |
 | `/help` | Implemented | List available commands | No |
