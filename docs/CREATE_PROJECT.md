@@ -72,4 +72,31 @@ Dans le terminal AIDO, saisissez `/run`. Ne lancez que si `aido validate` affich
 | Référence déclarée introuvable | Une entrée de `## Sources` ou de `visual_review.references` pointe vers un fichier absent | Ajoutez le fichier au projet ou corrigez le chemin |
 | Profil Flutter : fichiers générés déjà suivis | `aido validate` ou `aido run` signale des fichiers générés Flutter (`build/`, `.dart_tool/`, `.idea/`, `*.iml`, `.flutter-plugins-dependencies`) déjà dans l'index | Retirez-les de l'index sans les supprimer localement : `git rm --cached <chemin>`, puis recommittez. Aucun fichier n'est retiré automatiquement. Tant que le conflit persiste, aucun départ worker n'a lieu. |
 
+## 6. Reprendre un lot fusionné à la main
+
+Exemple fictif : le lot `wi-1` a réussi la QA, mais `main` a reçu un commit entre-temps. `aido run` s'arrête :
+
+```text
+Error: delivery blocked by git governance: ... base branch has diverged from the work branch (not fast-forwardable).
+```
+
+Après relecture, vous fusionnez vous-même la branche. AIDO ne le reconnaît pas tout seul :
+
+```bash
+git switch main
+git merge --no-ff work/wi-1
+aido reconcile wi-1 --dry-run      # prévol : aucune écriture
+```
+
+Le prévol répond `ready`, `already_integrated`, un refus motivé, ou `requalification_required` (code de sortie 3).
+
+- `ready` : `aido reconcile wi-1 --reason "fusion manuelle après relecture"`.
+- `requalification_required` : `main` contient autre chose que ce que la QA a évalué. Lisez la liste des fichiers, puis relancez la QA sur `main` avec `--requalify --reason "..."`. Aucun worker n'est lancé.
+- Un contrôle QA (commande ou test protégé) a changé : relisez ce changement avant d'ajouter `--accept-changed-checks`, car les nouveaux contrôles font alors foi.
+- La nouvelle QA échoue : le lot reste bloqué. Corrigez `main` par un commit, puis recommencez.
+
+Contrôle : `aido status` doit afficher le lot `completed`, et `git tag -l 'feature/wi-1/done'` doit montrer le tag.
+
+`aido reconcile` ne modifie ni les branches ni l'historique et n'a pas de commande d'annulation. Pour revenir sur le changement lui-même, faites un `git revert` ordinaire sur `main`. Le détail des conditions est dans le guide Git du moteur (`docs/GIT_GOVERNANCE.md`).
+
 Ne changez ni le statut d'une tâche ni les journaux à la main. Si AIDO signale un blocage, corrigez la cause indiquée avant de relancer.

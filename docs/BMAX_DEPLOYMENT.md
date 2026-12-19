@@ -2,10 +2,8 @@
 
 ## Compatibility
 
-This checkout targets AIDO Code v0.2.10 and requires
-`ai-dev-orchestrator>=0.2.13,<0.3` (the stable pair is AIDO Code v0.2.10
-with engine v0.2.16, both published as GitHub Releases). The rollback
-procedure below applies with the venv of the version being left.
+This checkout targets AIDO Code v0.2.12 and requires
+`ai-dev-orchestrator>=0.2.21,<0.3`, both published as GitHub Releases.
 
 ## Current local workers
 
@@ -81,16 +79,16 @@ interrupt through AIDO, verify no worker remains, restart only
 `systemctl --user restart aido-ollama.service`, check the endpoint and model,
 then resume through `aido run`. Never edit SQLite or fabricate business events.
 
-## Rollback
+## Upgrade and rollback
 
-The old venvs are preserved. Before activation, backups of `aido`, `aido-code`
-and the global registry are stored under:
+1. Check that no `aido run` is active.
+2. Install both release wheels in a new versioned environment and check
+   `aido version` and `aido reconcile` usage there.
+3. Copy the `aido` and `aido-code` launchers to a rollback directory, then
+   change only the environment path in them. Keep their `PATH` and
+   `CODEX_OSS_BASE_URL` lines.
+4. To roll back, stop any run, then restore both copied launchers. The previous
+   environment is left untouched; never downgrade packages inside one.
 
-```text
-~/.local/share/aido/rollback/pre-0.2.3/
-```
-
-Stop any AIDO run normally, then execute `rollback.sh` in that directory.
-It restores both launchers and the compatible registry and stops/disables only
-the dedicated user service. Verify `aido version` and `aido status` afterwards.
-Do not downgrade packages inside either installed environment.
+Engine 0.2.21 adds no database schema change. A reconciliation already recorded
+stays valid for older engines.

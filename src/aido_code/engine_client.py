@@ -188,6 +188,21 @@ class EngineClient:
             )
         return self._engine.run(max_cycles=max_cycles, on_event=on_event, interrupt=interrupt)
 
+    def reconcile_delivery(
+        self, work_item_id: str, *, reason: str | None = None, dry_run: bool = False,
+        requalify: bool = False, accept_changed_checks: bool = False,
+    ) -> Any:
+        """``OrchestratorEngine.reconcile_delivery`` (engine >= 0.2.21)."""
+        reconcile = getattr(self._engine, "reconcile_delivery", None)
+        if reconcile is None:
+            raise EngineCompatibilityError(
+                "installed ai-dev-orchestrator has no delivery reconciliation. Upgrade ai-dev-orchestrator."
+            )
+        return reconcile(
+            work_item_id, reason=reason, dry_run=dry_run, requalify=requalify,
+            accept_changed_checks=accept_changed_checks,
+        )
+
     def close(self) -> None:
         self._engine.close()
 
