@@ -133,6 +133,67 @@ def _project_command(command: str, *, prompt: bool = False, lang: str = "en") ->
         return 1
 
 
+_RECONCILE_USAGE = (
+    "reconcile <work-item-id> (--dry-run | --reason <text>) [--requalify-with-merged-checks]"
+)
+
+
+def _parse_reconcile(args: list[str]) -> dict | None:
+    """``None`` for any usage error."""
+    options: dict = {"reason": None, "dry_run": False, "requalify_with_merged_checks": False}
+    ids: list[str] = []
+    rest = list(args)
+    while rest:
+        arg = rest.pop(0)
+        if arg in ("--dry-run", "--requalify-with-merged-checks"):
+            options[arg[2:].replace("-", "_")] = True
+        elif arg == "--reason" and rest and not rest[0].startswith("-"):
+            options["reason"] = rest.pop(0)
+        elif arg.startswith("--reason="):
+            options["reason"] = arg[len("--reason="):]
+        elif arg.startswith("-"):
+            return None
+        else:
+            ids.append(arg)
+    if len(ids) != 1 or not (options["dry_run"] or (options["reason"] or "").strip()):
+        return None
+    return {"work_item_id": ids[0], **options}
+
+
+def _reconcile_command(*, work_item_id: str, **options) -> int:
+    """Records a delivery merged outside the engine. Never launches a worker."""
+    try:
+        context = load_project_command_context("aido.yaml")
+        if not context.roadmap.milestone.is_executable:
+            print("Error: Current milestone is DRAFT. Not executable.", file=sys.stderr)
+            return 1
+        plan = build_engine_plan(context.manifest, context.roadmap, context.resources)
+        with EngineClient.from_config(plan, worker_registry=context.worker_registry) as client:
+            result = client.reconcile_delivery(work_item_id, **options)
+    except (ProjectManifestError, RoadmapError, ProjectResourcesError,
+            WorkerRegistryError, EnginePlanError, EngineError, OSError, ValueError) as exc:
+        print(f"Error: {sanitize_for_terminal(exc)}", file=sys.stderr)
+        return 1
+
+    safe = sanitize_for_terminal
+    print(f"{safe(result.work_item_id)}: {result.outcome}")
+    print(f"  evaluated candidate: {safe(result.candidate_sha)}")
+    print(f"  integrated commit:   {safe(result.integrated_sha)}")
+    if result.qa_sha:
+        print(f"  QA PASS recorded on: {safe(result.qa_sha)}")
+    if result.incident:
+        print(f"  recorded incident:   {safe(result.incident)}")
+    if result.differing_files:
+        print(f"  differs from candidate: {', '.join(safe(f) for f in result.differing_files)}")
+    if result.outcome == "requalification_required":
+        print("A new QA run on the integrated commit is required. Review these files, "
+              "then use --requalify-with-merged-checks.")
+        return 3
+    if options["dry_run"]:
+        print("Preflight only: nothing was written.")
+    return 0
+
+
 def _status_command(*, probe: bool) -> int:
     try:
         print(build_status_output("aido.yaml", probe=probe))
@@ -277,6 +338,13 @@ def main(argv: list[str] | None = None) -> int:
             return 2
         return _project_command(argv[0], lang=lang)
 
+    if argv and argv[0] == "reconcile":
+        parsed = _parse_reconcile(argv[1:])
+        if parsed is None:
+            print(f"Error: usage: {prog} {_RECONCILE_USAGE}", file=sys.stderr)
+            return 2
+        return _reconcile_command(**parsed)
+
     if argv and argv[0] == "status":
         if len(argv) == 1:
             return _status_command(probe=False)
@@ -313,7 +381,8 @@ def main(argv: list[str] | None = None) -> int:
         print(
             "Error: unrecognized argument(s): "
             f"{' '.join(argv)}. {prog} only accepts "
-            "'-p [request]', 'init <parent-path> <project-name>', 'validate', 'run', 'status [--probe]', "
+            "'-p [request]', 'init <parent-path> <project-name>', 'validate', 'run', 'reconcile <work-item-id>', "
+            "'status [--probe]', "
             "'resume', 'version', 'v', or '--continue'; "
             "run it with none to start the REPL.",
             file=sys.stderr,
