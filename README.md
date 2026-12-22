@@ -48,16 +48,16 @@ released AIDO Code frontend and the current stable engine in a fresh environment
 python3.14 -m venv .venv
 . .venv/bin/activate
 pip install \
-  https://github.com/yannickameur/ai-dev-orchestrator/releases/download/v0.2.21/ai_dev_orchestrator-0.2.21-py3-none-any.whl \
-  https://github.com/yannickameur/aido-code/releases/download/v0.2.12/aido_code-0.2.12-py3-none-any.whl
+  https://github.com/yannickameur/ai-dev-orchestrator/releases/download/v0.2.22/ai_dev_orchestrator-0.2.22-py3-none-any.whl \
+  https://github.com/yannickameur/aido-code/releases/download/v0.2.13/aido_code-0.2.13-py3-none-any.whl
 ```
 
 For rollback, keep the previous AIDO environment and restore its
 launcher and compatible global worker registry together; do not downgrade
 packages in the new environment. See [BMAX deployment and rollback](docs/BMAX_DEPLOYMENT.md).
 
-This checkout targets AIDO Code v0.2.12 and requires
-`ai-dev-orchestrator>=0.2.21,<0.3`. No sibling checkout
+This checkout targets AIDO Code v0.2.13 and requires
+`ai-dev-orchestrator>=0.2.22,<0.3`. No sibling checkout
 and no manual worker configuration are needed: AIDO Code resolves its own
 global worker pool (see "Workers" below). For development, clone this
 repository and install it editable next to an engine checkout
@@ -109,6 +109,12 @@ manifest/`ROADMAP.md` contract:
 
 If `aido run` stops because the base branch diverged and you merged the work
 branch yourself, record it with `aido reconcile` (preflight with `--dry-run`).
+See [section 6 of the project guide](docs/CREATE_PROJECT.md).
+
+## A WorkItem that must not run again
+
+Work delivered or dropped outside AIDO stays open and the next `aido run`
+would resume it. Close it with `aido cancel` (preflight with `--dry-run`).
 See [section 6 of the project guide](docs/CREATE_PROJECT.md).
 
 ## Status and quota

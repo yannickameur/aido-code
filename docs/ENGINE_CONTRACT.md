@@ -67,6 +67,7 @@ file-based construction path too, but the product path never uses `.open()` at a
 | `.probe_workers()` | `tuple[ProviderSnapshot, ...]` | a real, explicit provider probe (network/CLI), no SQLite |
 | `.status()` | `ProjectStatusSnapshot` | none, strictly read-only, matches `aido status` |
 | `.reconcile_delivery(work_item_id, reason=None, dry_run=False, requalify_with_merged_checks=False)` | `DeliveryReconciliation` | `dry_run`: none. Otherwise SQLite and one local tag; `requalify_with_merged_checks` also runs the configured QA commands. No provider, no worker, no branch change |
+| `.cancel_work_item(work_item_id, reason=None, dry_run=False)` | `WorkItemCancellation` | `dry_run`: none. Otherwise SQLite only. No provider, no worker, no Git change |
 | `.run(max_cycles=50, on_event=None, interrupt=None)` | `RunResult` | writes SQLite and Git and runs real provider executions; optional synchronous live events; setting the optional `threading.Event` interrupts like Ctrl+C from another thread (raises `KeyboardInterrupt`) |
 | `.execution_times()` | `ExecutionTimeSnapshot` | none, strictly read-only: AI execution time per provider for the current MVP (DEV A/B/FIX, every attempt) |
 | `.close()` | `None` | none, a documented no-op (no persistent connection is ever held) |

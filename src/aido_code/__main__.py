@@ -52,16 +52,18 @@ def _report_prompt_run(result: RunResult, *, lang: str) -> int:
         print(diagnostics, file=sys.stderr)
 
     statuses = {item.status for item in result.work_items}
-    if statuses == {WorkItemStatus.COMPLETED}:
-        return 0
     if not statuses:
         print("Error: run returned no WorkItems.", file=sys.stderr)
         return 1
+    # A cancelled WorkItem is closed on purpose: it does not fail the run.
+    if statuses <= {WorkItemStatus.COMPLETED, WorkItemStatus.CANCELLED}:
+        return 0
 
     incomplete = ", ".join(
         f"{sanitize_for_terminal(item.work_item_id)}={sanitize_for_terminal(item.status)}"
         + (f" ({sanitize_for_terminal(item.blocked_reason)})" if item.blocked_reason else "")
-        for item in result.work_items if item.status != WorkItemStatus.COMPLETED
+        for item in result.work_items
+        if item.status not in (WorkItemStatus.COMPLETED, WorkItemStatus.CANCELLED)
     )
     if (WorkItemStatus.WAITING in statuses and statuses <= set(WorkItemStatus)
             and not statuses & {WorkItemStatus.FAILED, WorkItemStatus.BLOCKED}):
@@ -189,6 +191,44 @@ def _reconcile_command(*, work_item_id: str, **options) -> int:
         print("A new QA run on the integrated commit is required. Review these files, "
               "then use --requalify-with-merged-checks.")
         return 3
+    if options["dry_run"]:
+        print("Preflight only: nothing was written.")
+    return 0
+
+
+_CANCEL_USAGE = "cancel <work-item-id> (--dry-run | --reason <text>)"
+
+
+def _parse_cancel(args: list[str]) -> dict | None:
+    """Same arguments as ``reconcile``, without its QA option."""
+    parsed = _parse_reconcile(args)
+    if parsed is None or parsed.pop("requalify_with_merged_checks"):
+        return None
+    return parsed
+
+
+def _cancel_command(*, work_item_id: str, **options) -> int:
+    """Closes a WorkItem that must not run again. Never launches a worker.
+    Accepted on a DRAFT milestone: closing a lot is when it gets drafted."""
+    try:
+        context = load_project_command_context("aido.yaml")
+        plan = build_engine_plan(context.manifest, context.roadmap, context.resources)
+        with EngineClient.from_config(plan, worker_registry=context.worker_registry) as client:
+            result = client.cancel_work_item(work_item_id, **options)
+    except (ProjectManifestError, RoadmapError, ProjectResourcesError,
+            WorkerRegistryError, EnginePlanError, EngineError, OSError, ValueError) as exc:
+        print(f"Error: {sanitize_for_terminal(exc)}", file=sys.stderr)
+        return 1
+
+    safe = sanitize_for_terminal
+    print(f"{safe(result.work_item_id)}: {result.outcome}")
+    if result.outcome == "already_cancelled":
+        return 0
+    print(f"  previous status: {safe(result.previous_status)}")
+    print(f"  open records:    {result.executions_closed} execution(s), "
+          f"{result.qa_runs_closed} QA run(s), {result.waits_closed} wait(s)")
+    if result.work_branch:
+        print(f"  work branch:     {safe(result.work_branch)} (Git left untouched)")
     if options["dry_run"]:
         print("Preflight only: nothing was written.")
     return 0
@@ -345,6 +385,13 @@ def main(argv: list[str] | None = None) -> int:
             return 2
         return _reconcile_command(**parsed)
 
+    if argv and argv[0] == "cancel":
+        parsed = _parse_cancel(argv[1:])
+        if parsed is None:
+            print(f"Error: usage: {prog} {_CANCEL_USAGE}", file=sys.stderr)
+            return 2
+        return _cancel_command(**parsed)
+
     if argv and argv[0] == "status":
         if len(argv) == 1:
             return _status_command(probe=False)
@@ -381,7 +428,7 @@ def main(argv: list[str] | None = None) -> int:
         print(
             "Error: unrecognized argument(s): "
             f"{' '.join(argv)}. {prog} only accepts "
-            "'-p [request]', 'init <parent-path> <project-name>', 'validate', 'run', 'reconcile <work-item-id>', "
+            "'-p [request]', 'init <parent-path> <project-name>', 'validate', 'run', 'reconcile <work-item-id>', 'cancel <work-item-id>', "
             "'status [--probe]', "
             "'resume', 'version', 'v', or '--continue'; "
             "run it with none to start the REPL.",

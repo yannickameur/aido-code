@@ -2,8 +2,8 @@
 
 ## Compatibility
 
-This checkout targets AIDO Code v0.2.12 and requires
-`ai-dev-orchestrator>=0.2.21,<0.3`, both published as GitHub Releases.
+This checkout targets AIDO Code v0.2.13 and requires
+`ai-dev-orchestrator>=0.2.22,<0.3`, both published as GitHub Releases.
 
 ## Current local workers
 
@@ -83,12 +83,15 @@ then resume through `aido run`. Never edit SQLite or fabricate business events.
 
 1. Check that no `aido run` is active.
 2. Install both release wheels in a new versioned environment and check
-   `aido version` and `aido reconcile` usage there.
+   `aido version`, `aido reconcile` and `aido cancel` usage there.
 3. Copy the `aido` and `aido-code` launchers to a rollback directory, then
    change only the environment path in them. Keep their `PATH` and
    `CODEX_OSS_BASE_URL` lines.
 4. To roll back, stop any run, then restore both copied launchers. The previous
    environment is left untouched; never downgrade packages inside one.
+
+Engine 0.2.22 adds the `cancelled` WorkItem status: once a WorkItem is
+cancelled, an older engine can no longer read that project's state.
 
 Engine 0.2.21 adds no database schema change. A reconciliation already recorded
 stays valid for older engines.
