@@ -203,6 +203,17 @@ class EngineClient:
             requalify_with_merged_checks=requalify_with_merged_checks,
         )
 
+    def cancel_work_item(
+        self, work_item_id: str, *, reason: str | None = None, dry_run: bool = False,
+    ) -> Any:
+        """``OrchestratorEngine.cancel_work_item`` (engine >= 0.2.22)."""
+        cancel = getattr(self._engine, "cancel_work_item", None)
+        if cancel is None:
+            raise EngineCompatibilityError(
+                "installed ai-dev-orchestrator cannot cancel a WorkItem. Upgrade ai-dev-orchestrator."
+            )
+        return cancel(work_item_id, reason=reason, dry_run=dry_run)
+
     def close(self) -> None:
         self._engine.close()
 

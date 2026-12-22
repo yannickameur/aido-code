@@ -23,6 +23,7 @@ internal-only.
 | `run` | Implemented (CLI-level; also `/run` in the REPL) | Start or resume project execution, requires `Status: APPROVED` | Potentially |
 | `status` | Implemented (CLI-level; also `/status` in the REPL) | Same rendering as `/status` below, one shared implementation | No |
 | `reconcile <work-item-id> (--dry-run \| --reason <text>) [--requalify-with-merged-checks]` | Implemented | Record a QA-passed candidate merged by hand after a base divergence; exit 0 ready/done, 3 new QA required, 1 refused, 2 usage | No |
+| `cancel <work-item-id> (--dry-run \| --reason <text>)` | Implemented | Close a WorkItem delivered or dropped outside the engine, also on a DRAFT milestone; exit 0 ready/done, 1 refused, 2 usage | No |
 | `version`, `v` | Implemented | Read installed AIDO Code, engine and Python versions; no project required | No |
 | `status --probe` | Implemented (CLI-level; also `/status --probe` in the REPL) | Same rendering as `/status --probe` below, one shared implementation | Yes |
 | `/help` | Implemented | List available commands | No |
@@ -50,7 +51,7 @@ internal-only.
 Each command maps directly to one `OrchestratorEngine` call (see
 `docs/ENGINE_CONTRACT.md`): `status`/`/status` → `.status()`, `/workers`
 → `.workers()`, `validate`/`/validate` → `.validate()`, `run`/`/run` →
-`.run()`, `reconcile` → `.reconcile_delivery()` (see
+`.run()`, `cancel` → `.cancel_work_item()`, `reconcile` → `.reconcile_delivery()` (see
 `docs/CREATE_PROJECT.md`, section 6). `/config` shows the loaded manifest/roadmap facts plus
 `.validate()`'s `ProjectSnapshot`, never a raw file dump. `run`/`/run`
 is also how a project resumes; see "Session resume vs. project run" in

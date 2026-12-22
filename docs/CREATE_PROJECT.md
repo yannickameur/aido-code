@@ -99,4 +99,15 @@ Contrôle : `aido status` doit afficher le lot `completed`, et `git tag -l 'feat
 
 `aido reconcile` ne modifie ni les branches ni l'historique et n'a pas de commande d'annulation. Pour revenir sur le changement lui-même, faites un `git revert` ordinaire sur `main`. Le détail des conditions est dans le guide Git du moteur (`docs/GIT_GOVERNANCE.md`).
 
+### Abandonner un lot
+
+Un lot livré ou abandonné hors d'AIDO reste ouvert : le prochain `aido run` le reprendrait avec un nouveau worker. Passer le jalon en `DRAFT` ne ferme pas l'enregistrement. Annulez-le, AIDO arrêté :
+
+```bash
+aido cancel wi-1 --dry-run                               # prévol : aucune écriture
+aido cancel wi-1 --reason "livré par un autre moyen"
+```
+
+Le lot passe `cancelled`, définitivement. Les exécutions restées ouvertes sont notées `interrupted`. Aucune branche ni aucun commit n'est modifié. Un lot terminé est refusé ; annulez d'abord les lots qui dépendent de celui visé. Retirez-le ensuite de la ROADMAP ou changez de jalon.
+
 Ne changez ni le statut d'une tâche ni les journaux à la main. Si AIDO signale un blocage, corrigez la cause indiquée avant de relancer.
