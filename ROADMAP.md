@@ -8,6 +8,19 @@ facts. See `README.md` for usage and `ARCHITECTURE.md` for the boundary
 it never crosses. Past governed runs, incidents and detailed milestone
 records live in Git history (`git log -p -- ROADMAP.md`), not here.
 
+## Priorités de pilotage
+
+La revue des priorités du moteur fait foi dans [sa roadmap](https://github.com/yannickameur/ai-dev-orchestrator/blob/main/ROADMAP.md#priorités-à-préparer). AIDO Code n'ajoute pas de logique d'orchestration : il expose les opérations et résultats du moteur.
+
+- **P0 — Reprise** : conserver les commandes explicites `aido reconcile` et `aido cancel` comme solutions de secours après intervention manuelle, avec prévol, justification et vérification de l'état.
+- **P1 — QA** : exposer les diagnostics sans confondre dette préexistante, régression et preuve manquante. Les règles propres à un projet restent dans ce projet.
+- **P2 — UX/UI** : documenter le chargement conditionnel des guides et les références visuelles explicites, sans prétendre injecter automatiquement des skills ou découvrir les maquettes.
+- **P3 — Efficacité** : réutiliser les événements et les états existants avant d'ajouter un affichage ou une mesure.
+- **P4 — Updates** : conserver `updates-frontend` DRAFT, après la dépendance moteur ; aucune mise à jour automatique.
+- **P5 — Diagnostics et sorties structurées** : à examiner après les besoins concrets, sans activation.
+
+Cette section n'autorise aucun nouveau WorkItem. Le passage au prochain milestone nécessite une validation de son périmètre.
+
 ## Current milestone
 
 Status: APPROVED

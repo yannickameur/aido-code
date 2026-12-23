@@ -46,6 +46,8 @@ Affiche les workers configurés sans contacter les fournisseurs. Leur configurat
 
 Pour un lot d'interface, vérifiez qu'un développeur et un relecteur indépendant peuvent ouvrir les bonnes maquettes. Définissez qui compare la capture issue du commit livré à chaque référence, dans les tailles retenues, et quels écarts bloquent l'acceptation. La suite de tests peut être verte alors qu'un écran ne respecte pas sa maquette : consignez un verdict visuel séparé. Ce contrôle n'est pas garanti par `aido validate`.
 
+Les maquettes ne sont pas découvertes automatiquement : déclarez les fichiers approuvés dans `## Sources` et précisez dans les critères du WorkItem les états à comparer. Pour charger les guides UX/UI du dépôt cible sur un WorkItem d'écran, ajoutez `Instruction scope: frontend` après `Capabilities:` et versionnez les guides requis aux chemins `resources/roles/{dev,review,ux,ui}/AGENTS.md` avant son SHA de base. Le chargement de ces guides ne charge pas automatiquement les skills natifs de Claude, Codex ou OpenCode ; vérifiez leur disponibilité pour le backend retenu. Ne dupliquez pas les règles génériques du moteur dans les exigences produit.
+
 ## 4. Valider puis lancer
 
 **Validation locale vs acceptation produit** : `aido validate` vérifie la structure du manifeste, de la roadmap et des ressources, et que le registre de workers d'AIDO se résout — sans appel de fournisseur. C'est une vérification de syntaxe et de préparation locale. L'acceptation produit (le lot fonctionne réellement, QA passée, relecture effectuée, fusion gouvernée) relève du moteur via `aido run`, et seulement quand le jalon est `APPROVED`.
