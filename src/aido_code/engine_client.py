@@ -12,8 +12,13 @@ from __future__ import annotations
 
 import dataclasses
 import inspect
+import re
 import threading
-from typing import Any, Callable
+from importlib.metadata import PackageNotFoundError, requires, version as installed_version
+from typing import TYPE_CHECKING, Any, Callable
+
+if TYPE_CHECKING:
+    from orchestrator.engine import UpdateReport
 
 from orchestrator.engine import (
     DEFAULT_MAX_CYCLES,
@@ -55,8 +60,31 @@ _REQUIRED_EVENT_FIELDS = (
 _REQUIRED_DIAGNOSTIC_FIELDS = (
     "work_item_id", "phase", "worker_display_name", "provider", "backend", "model", "execution_status",
     "exit_code", "business_verdict", "ralph_termination_reason", "ralph_iterations", "last_output",
-    "summary", "next_action",
+    "summary", "next_action", "recovered",
 )
+
+
+_ENGINE_REQUIREMENT = re.compile(r"ai-dev-orchestrator\s*\(?\s*([<>=!~][^;)]*)")
+
+
+def _engine_range() -> str | None:
+    try:
+        declared = requires("aido-code") or []
+    except PackageNotFoundError:
+        return None
+    matches = (_ENGINE_REQUIREMENT.match(requirement) for requirement in declared)
+    return next((match.group(1).strip() for match in matches if match), None)
+
+
+def check_updates() -> "UpdateReport":
+    """The engine's update facts, told who is asking (installed metadata)."""
+    from orchestrator.engine import FrontendInfo
+
+    try:
+        version = installed_version("aido-code")
+    except PackageNotFoundError:
+        version = "unknown"
+    return OrchestratorEngine.check_updates(FrontendInfo("aido-code", version, _engine_range()))
 
 
 class EngineCompatibilityError(EngineError):
@@ -83,8 +111,9 @@ def check_live_run_api(engine: object) -> None:
     missing = [n for n in _REQUIRED_EVENT_FIELDS if n not in _fields(event_cls)]
     if missing:
         problems.append("EngineEvent fields " + ", ".join(missing))
-    if "diagnostics" not in _fields(RunResult):
-        problems.append("RunResult.diagnostics")
+    problems.extend(
+        f"RunResult.{n}" for n in ("diagnostics", "check_diagnostics") if n not in _fields(RunResult)
+    )
     diag_cls = getattr(engine_events, "FailureDiagnostic", None)
     missing = [n for n in _REQUIRED_DIAGNOSTIC_FIELDS if n not in _fields(diag_cls)]
     if missing:

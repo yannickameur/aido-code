@@ -43,6 +43,23 @@ aido init --flutter . mon-projet-flutter
 
 Un guide requis absent arrête le lot avant tout lancement. Les lots existants n'ont rien à migrer.
 
+**Lot d'écran : maquettes comparées par le relecteur.** Une maquette n'est ni découverte ni ouverte automatiquement. Versionnez les références approuvées, déclarez-les en `## Sources`, et listez dans chaque tâche d'écran les fichiers et les états à comparer :
+
+```markdown
+#### wi-accueil — Écran d'accueil
+
+Dependencies: none
+Capabilities: development
+Instruction scope: frontend
+
+Acceptance criteria:
+
+- Maquettes approuvées : `resources/mockups/accueil.png` (états rempli, vide, erreur).
+- DEV B ouvre chaque maquette des écrans touchés et donne un verdict par écran : conforme, écart accepté (lequel, et ce qui l'autorise) ou bloquant. Aucun écart bloquant n'est laissé sans correction.
+```
+
+Le guide `review/AGENTS.md` du moteur demande la même chose : recopiez sa version à jour avant le prochain lot d'écran. Le moteur ne contrôle pas lui-même ce verdict : lisez-le dans le compte rendu de la revue avant d'accepter l'écran. Aucune archive de captures n'est demandée.
+
 **Cadence des tests.** Une commande `### QA` sans `Stage:` se joue avant chaque fusion. `Stage: post_merge` la joue une fois sur `main` après la fusion, `Stage: release` seulement à la release (`aido release`). Voir le [contrat, section 3.3](PROJECT_CONTRACT.md).
 
 ## 3. Vérifier les moyens d'exécution

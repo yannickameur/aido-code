@@ -68,12 +68,13 @@ file-based construction path too, but the product path never uses `.open()` at a
 | `.status()` | `ProjectStatusSnapshot` | none, strictly read-only, matches `aido status` |
 | `.reconcile_delivery(work_item_id, reason=None, dry_run=False, requalify_with_merged_checks=False)` | `DeliveryReconciliation` | `dry_run`: none. Otherwise SQLite and one local tag; `requalify_with_merged_checks` also runs the configured QA commands. No provider, no worker, no branch change |
 | `.cancel_work_item(work_item_id, reason=None, dry_run=False)` | `WorkItemCancellation` | `dry_run`: none. Otherwise SQLite only. No provider, no worker, no Git change |
-| `.run(max_cycles=50, on_event=None, interrupt=None)` | `RunResult` | writes SQLite and Git and runs real provider executions; optional synchronous live events; setting the optional `threading.Event` interrupts like Ctrl+C from another thread (raises `KeyboardInterrupt`). `RunResult.post_merge` reports the smoke campaign of the last merge, when configured |
+| `.run(max_cycles=50, on_event=None, interrupt=None)` | `RunResult` | writes SQLite and Git and runs real provider executions; optional synchronous live events; setting the optional `threading.Event` interrupts like Ctrl+C from another thread (raises `KeyboardInterrupt`). `RunResult.post_merge` reports the smoke campaign of the last merge, when configured. (engine >= 0.2.25) `RunResult.check_diagnostics` names each QA command that did not pass with the end of its output, and `recovered` marks a check or a development stop overcome later in the same call |
 | `.run_campaign(stage, rerun=False, on_event=None)` | `CampaignReport` | (engine >= 0.2.24) runs the configured `post_merge`/`release` commands and records results. No provider, no worker, no Git change |
 | `.campaign_status()` | `tuple[CampaignReport, ...]` | none, strictly read-only: recorded evidence for the checked-out commit |
 | `.release(rerun=False, on_event=None)` | `ReleaseSnapshot` | release gate: runs the complete campaign once WorkItems are closed, records the attempt, marks the milestone released on PASS. No tag, push or publication |
 | `.execution_times()` | `ExecutionTimeSnapshot` | none, strictly read-only: AI execution time per provider for the current MVP (DEV A/B/FIX, every attempt) |
 | `.close()` | `None` | none, a documented no-op (no persistent connection is ever held) |
+| `OrchestratorEngine.check_updates(frontend=None)` | `UpdateReport` | (engine >= 0.2.25) static, needs no project. Read-only requests to GitHub Releases, the local Ollama and its registry, bounded to a few seconds, cached 24 h in the engine state directory; never raises for a network error, downloads nothing. `frontend=FrontendInfo(name, version, engine_range)` adds the caller's own release and lets a newer engine outside its range read `incompatible` |
 
 `OrchestratorEngine` also supports `with OrchestratorEngine.open(...)
 as engine:` for symmetry, even though `.close()` does nothing today.
@@ -226,9 +227,9 @@ A loaded engine missing the checked API fails closed.
 
 ## Packaging
 
-AIDO Code depends on the published engine release
-`ai-dev-orchestrator>=0.2.13,<0.3` (stable engine: GitHub Release v0.2.16).
-`pyproject.toml` holds the current floor.
+AIDO Code depends on the engine release `ai-dev-orchestrator>=0.2.25,<0.3`;
+`pyproject.toml` holds the current floor. Publish the engine first: the CI
+installs its released wheel.
 
 ## What this contract does not give AIDO Code (yet)
 

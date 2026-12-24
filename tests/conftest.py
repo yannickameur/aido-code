@@ -29,6 +29,7 @@ UTC_T0 = datetime(2026, 9, 21, 10, 0, tzinfo=timezone.utc)
 @pytest.fixture(autouse=True)
 def _isolated_operator_config(tmp_path_factory, monkeypatch):
     """Never read the developer's real ~/.config/aido/workers.yaml in a test."""
+    monkeypatch.setenv("AIDO_UPDATE_CHECK", "0")  # no test reaches a real source
     monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path_factory.mktemp("xdg-empty")))
     monkeypatch.delenv("AIDO_LANG", raising=False)
 

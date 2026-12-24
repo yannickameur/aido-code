@@ -56,8 +56,8 @@ For rollback, keep the previous AIDO environment and restore its
 launcher and compatible global worker registry together; do not downgrade
 packages in the new environment. See [BMAX deployment and rollback](docs/BMAX_DEPLOYMENT.md).
 
-This checkout targets AIDO Code v0.2.15 and requires
-`ai-dev-orchestrator>=0.2.24,<0.3` (neither is released yet; the commands
+This checkout targets AIDO Code v0.2.16 and requires
+`ai-dev-orchestrator>=0.2.25,<0.3` (neither is released yet; the commands
 above install the previous release). No sibling checkout
 and no manual worker configuration are needed: AIDO Code resolves its own
 global worker pool (see "Workers" below). For development, clone this
@@ -94,6 +94,17 @@ aido v         # short alias
 ```
 
 Inside the interactive interface, use `/version` or `/v` for the same information (AIDO Code, engine and Python).
+
+### Updates
+
+`aido version --check` (or `/version --check`) lists what the engine found for
+AIDO Code, the engine, the local Ollama runtime and its models, with each source.
+The interactive terminal also shows one line, once a day per version, when a
+newer or unsupported release exists; it never waits for the check, and nothing
+is printed under `-p`, without a TTY or by other commands. Nothing is ever
+downloaded or installed. A model whose digest changed reads as a detected
+change, not as an update. Turn every check off with `AIDO_UPDATE_CHECK=0` or
+`check_updates: false` in `~/.config/ai-dev-orchestrator/config.yaml`.
 
 `aido` is the real command. `aido-code`/`python -m
 aido_code` remain a compatibility alias, kept indefinitely — both
