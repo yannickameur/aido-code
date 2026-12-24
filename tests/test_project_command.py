@@ -277,7 +277,7 @@ class TestValidateCommand:
         capsys.readouterr()
 
         assert entrypoint.main(["validate", "--lang", "fr"]) == 0
-        assert capsys.readouterr().out == "VALID\nCurrent milestone: DRAFT\nNot executable.\n"
+        assert capsys.readouterr().out == "VALID\nCurrent milestone: DRAFT\nNot executable.\nBudget DEV : 900s, jusqu'à 2 x 300s si progression nouvelle (plafond 1500s).\n"
         context = load_project_command_context(target / "aido.yaml")
         assert context.worker_registry.selection_policy.preferred_provider == "ollama"
         assert {w.worker_id for w in context.worker_registry.enabled_workers() if w.provider == "ollama"} == {
@@ -293,7 +293,7 @@ class TestValidateCommand:
         monkeypatch.chdir(target)
 
         assert entrypoint.main(["validate", "--lang", "fr"]) == 0
-        assert capsys.readouterr().out == "VALID\nCurrent milestone: DRAFT\nNot executable.\n"
+        assert capsys.readouterr().out == "VALID\nCurrent milestone: DRAFT\nNot executable.\nBudget DEV : 900s, jusqu'à 2 x 300s si progression nouvelle (plafond 1500s).\n"
 
     def test_approved_reports_executable(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str],
@@ -305,7 +305,7 @@ class TestValidateCommand:
         monkeypatch.chdir(target)
 
         assert entrypoint.main(["validate", "--lang", "fr"]) == 0
-        assert capsys.readouterr().out == "VALID\nCurrent milestone: APPROVED\nExecutable.\n"
+        assert capsys.readouterr().out == "VALID\nCurrent milestone: APPROVED\nExecutable.\nBudget DEV : 900s, jusqu'à 2 x 300s si progression nouvelle (plafond 1500s).\n"
 
     def test_never_constructs_an_engine_or_provider(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch,

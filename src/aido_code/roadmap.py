@@ -69,6 +69,8 @@ _NUMBER_RE = re.compile(r"^\d+(\.\d+)?$")
 _KNOWN_VALIDATION_KINDS = frozenset(
     {"unit_test", "integration_test", "lint", "typecheck", "build", "smoke", "custom"}
 )
+# Mirrors orchestrator.validation.DeliveryStage the same way.
+_KNOWN_STAGES = ("workitem", "post_merge", "release")
 
 _MILESTONE_SUBSECTION_TITLES = frozenset(
     {"ID", "Objective", "Acceptance criteria", "WorkItems", "QA", "Protected tests", "Out of scope"}
@@ -103,12 +105,13 @@ class WorkItemSpec:
 
 
 class QACommandSpec:
-    __slots__ = ("id", "title", "kind", "required", "timeout_seconds", "argv")
+    __slots__ = ("id", "title", "kind", "required", "timeout_seconds", "argv", "stage")
 
     def __init__(
         self, *, id: str, title: str, kind: str, required: bool,
-        timeout_seconds: float, argv: tuple[str, ...],
+        timeout_seconds: float, argv: tuple[str, ...], stage: str = "workitem",
     ) -> None:
+        self.stage = stage
         self.id = id
         self.title = title
         self.kind = kind
@@ -424,12 +427,12 @@ def _parse_work_items(lines: list[str]) -> tuple[WorkItemSpec, ...]:
 
 
 def _parse_qa_body(non_blank_lines: list[str], *, qa_id: str, title: str) -> QACommandSpec:
-    if len(non_blank_lines) != 4:
+    if len(non_blank_lines) not in (4, 5):
         raise InvalidRoadmapError(
-            f"QA {qa_id!r}: body must contain exactly four labeled lines ('Kind:', 'Required:', "
-            f"'Timeout:', 'Argv:'), found {len(non_blank_lines)}"
+            f"QA {qa_id!r}: body must contain the labeled lines 'Kind:', 'Required:', "
+            f"'Timeout:', 'Argv:' and optionally 'Stage:', found {len(non_blank_lines)}"
         )
-    kind_line, required_line, timeout_line, argv_line = non_blank_lines
+    kind_line, required_line, timeout_line, argv_line = non_blank_lines[:4]
 
     kind_match = re.match(r"^Kind:\s*(.*)$", kind_line)
     if kind_match is None:
@@ -467,9 +470,22 @@ def _parse_qa_body(non_blank_lines: list[str], *, qa_id: str, title: str) -> QAC
         raise InvalidRoadmapError(f"QA {qa_id!r}: expected 'Argv:' as the fourth body line, got {argv_line!r}")
     argv = _parse_argv_json(argv_match.group(1), qa_id=qa_id)
 
+    stage = "workitem"
+    if len(non_blank_lines) == 5:
+        stage_match = re.match(r"^Stage:\s*(.*)$", non_blank_lines[4])
+        if stage_match is None:
+            raise InvalidRoadmapError(
+                f"QA {qa_id!r}: expected 'Stage:' as the fifth body line, got {non_blank_lines[4]!r}"
+            )
+        stage = stage_match.group(1).strip()
+        if stage not in _KNOWN_STAGES:
+            raise InvalidRoadmapError(
+                f"QA {qa_id!r}: unknown Stage {stage!r} — must be one of {list(_KNOWN_STAGES)!r}"
+            )
+
     return QACommandSpec(
         id=qa_id, title=title, kind=kind, required=required,
-        timeout_seconds=timeout_seconds, argv=argv,
+        timeout_seconds=timeout_seconds, argv=argv, stage=stage,
     )
 
 
@@ -505,6 +521,11 @@ def _parse_qa_commands(lines: list[str]) -> tuple[QACommandSpec, ...]:
             raise InvalidRoadmapError(f"duplicate QA id {qa_id!r}")
         seen_ids.add(qa_id)
         commands.append(_parse_qa_body(_non_blank(content), qa_id=qa_id, title=title))
+    # Later stages add to the pre-merge gate, they never replace it.
+    if any(c.stage != "workitem" for c in commands) and not any(
+        c.stage == "workitem" and c.required for c in commands
+    ):
+        raise InvalidRoadmapError("'### QA' with a 'Stage:' must keep at least one required 'workitem' command")
     return tuple(commands)
 
 

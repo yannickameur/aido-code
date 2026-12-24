@@ -46,6 +46,10 @@ def simplified_event_sentence(event: object, *, lang: str = "en") -> str | None:
             return None
         if kind in {"execution.output", "execution.heartbeat", "execution.output_truncated"} or kind.endswith(".selected"):
             return None
+        if kind in _DEADLINE_KINDS:
+            return _deadline_sentence(event, kind, lang)
+        if kind.startswith(("campaign.", "post_merge.")):
+            return _campaign_sentence(event, kind, lang)
 
         worker = _get(event, "worker_display_name")
         worker = _clean(worker) if isinstance(worker, str) and worker.strip() else None
@@ -97,6 +101,39 @@ def simplified_event_sentence(event: object, *, lang: str = "en") -> str | None:
         return sentence + (f" ({'; '.join(facts)})" if facts and kind != "work_item.started" else "")
     except Exception:
         return None
+
+
+_CAMPAIGN_KINDS = frozenset({
+    "campaign.command_started", "campaign.command_finished", "post_merge.passed", "post_merge.failed",
+})
+
+
+def _campaign_sentence(event: object, kind: str, lang: str) -> str | None:
+    if kind not in _CAMPAIGN_KINDS:
+        return None
+    payload = _get(event, "payload")
+    payload = payload if isinstance(payload, dict) else {}
+    return t(
+        f"simple.{kind}", lang,
+        command=_clean(payload.get("command_id")), status=_clean(payload.get("status")),
+    )
+
+
+_DEADLINE_KINDS = frozenset({"execution.deadline_extended", "execution.deadline_reached"})
+
+
+def _deadline_sentence(event: object, kind: str, lang: str) -> str | None:
+    payload = _get(event, "payload")
+    payload = payload if isinstance(payload, dict) else {}
+    if kind == "execution.deadline_extended":
+        return t(
+            "simple.execution.deadline_extended", lang,
+            used=_clean(payload.get("extensions")), maximum=_clean(payload.get("max_extensions")),
+        )
+    reason = payload.get("reason")
+    if reason not in ("no_new_progress", "max_extensions"):
+        return None
+    return t(f"simple.execution.deadline_{reason}", lang)
 
 
 _SIMPLE_FAILURE_KEYS = {
@@ -159,6 +196,9 @@ def render_event(event: object, *, lang: str = "en") -> str:
     if work_item is not None:
         head += f" {_clean(work_item)}"
     tail = " ".join(part for part in (_metadata(event), _payload_items(event)) if part)
+    if kind in _DEADLINE_KINDS:
+        sentence = _deadline_sentence(event, kind, lang)
+        tail = f"{tail} | {sentence}" if sentence else tail
     return f"{head} {tail}" if tail else head
 
 

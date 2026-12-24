@@ -5,43 +5,59 @@ Orchestrator: the terminal UI, commands and routing that drive governed
 project execution in the engine. Orchestration, worker selection, QA and
 Git decisions belong to the engine; AIDO Code only renders public engine
 facts. See `README.md` for usage and `ARCHITECTURE.md` for the boundary
-it never crosses. Past governed runs, incidents and detailed milestone
-records live in Git history (`git log -p -- ROADMAP.md`), not here.
+it never crosses. Git history and tags keep the past.
+
+Only `## Current milestone` is an executable contract; every other section
+is plan. Lot priorities and engine lots are in the
+[engine roadmap](https://github.com/yannickameur/ai-dev-orchestrator/blob/main/ROADMAP.md).
+
+## Release state
+
+| AIDO Code | Engine | Content | State |
+|---|---|---|---|
+| 0.2.13 | 0.2.22 | `aido reconcile` (0.2.12), `aido cancel` (0.2.13) | Published (GitHub Release) |
+| 0.2.14 | 0.2.23 | Per-project DEV budget, shown by `validate` and live runs | On local `main`, not pushed or published |
+| 0.2.15 | 0.2.24 | QA `Stage:`, `aido campaign`, `aido release` | On local `main`, not pushed or published |
+
+CI installs the engine wheel from its GitHub Release: the engine 0.2.24
+release has to exist before AIDO Code 0.2.15 is pushed.
+
+`aido reconcile` and `aido cancel` stay the supported way back to a
+consistent state after a manual unblock.
 
 ## Current milestone
 
-Status: APPROVED
+Status: DRAFT
 
 ### ID
 
-instructions-frontend
+run-diagnostics-frontend
 
 ### Objective
 
-Describe the current AIDO Code system in its documentation: the frontend half of the engine's Instructions cycle (specification: `docs/INSTRUCTIONS_CYCLE.md` in the engine repository). AIDO Code changes no code in this milestone and a WorkItem of the engine never edits this repository.
+P0, frontend half of the engine lot `qa-evidence`. An operator reads why a check failed or was cut, without replaying it, and can tell a recovered stop from an open failure. Depends on an engine release that contains `qa-evidence` and on this repository requiring it. DRAFT until the operator approves; flipping this line to APPROVED is the activation.
 
 ### Acceptance criteria
 
-- Documentation describes the current system only. Git keeps the history.
-- Each document has one type: development instructions (AGENTS.md), usage, API contracts, plan (ROADMAP.md), evidence.
-- Migration, rollback and compatibility constraints that still apply are kept. No code is deleted.
+- A failed, errored or timed-out check shows its command id, status, duration, exit code and the bounded end of its output, in run and campaign output, sanitized for the terminal.
+- A stop that the engine reports as recovered is shown as interrupted then resumed, never as a failure of the run.
+- AIDO Code reads no engine store, decides nothing and keeps the same exit codes.
 
 ### WorkItems
 
-#### WI-DOC-02 — Current documentation of AIDO Code
+#### WI-DIAG-01 — Render the cause of a failed or cut check
 
 Dependencies: none
 Capabilities: development
 
 Acceptance criteria:
 
-- Remove historical narratives, banners and obsolete studies from README.md, docs/ and ROADMAP.md; ROADMAP.md keeps only the current milestone and future work. Review docs/BMAX_DEPLOYMENT.md, docs/CLI_SPEC.md, docs/ENGINE_CONTRACT.md, docs/PROJECT_CONTRACT.md and AGENTS.md against the code, and distinguish AIDO Code development from engine development and from usage documentation.
-- Keep rollback procedures and compatibility constraints that still apply. Do not touch the engine repository and do not delete code.
-- Run the full offline suite unchanged.
+- Require the engine release that exposes these facts in `pyproject.toml` before using them.
+- Offline tests with a simulated engine for `failed`, `error`, `timeout`, empty output, control sequences, a recovered stop and an open failure, in both languages and in line and TUI rendering.
 
 ### QA
 
-#### QA-INSTR-FRONTEND — Full offline frontend suite
+#### QA-FRONTEND — Full offline frontend suite
 
 Kind: unit_test
 Required: true
@@ -50,7 +66,7 @@ Argv: [".venv/bin/python", "-m", "pytest", "-q", "-p", "no:cacheprovider"]
 
 ### Out of scope
 
-- Any code change, any engine change, and the Updates cycle.
+- Any engine change, any new log or evidence store, the Updates cycle.
 
 ## Next milestone — Updates (updates-frontend)
 
@@ -101,6 +117,16 @@ Argv: [".venv/bin/python", "-m", "pytest", "-q", "-p", "no:cacheprovider"]
 - The engine side (WI-UPD-01 to 04), the doctor command and cloud checks.
 
 ## Future work
+
+### With other engine lots
+
+- `quota-failover`: render the engine event naming the excluded provider and
+  its known reset.
+- `ui-acceptance` (documentation only, P1): the project creation guide asks a
+  UI WorkItem to list its approved references and to require DEV B to open them
+  and give a verdict per screen. `Instruction scope: frontend` loads the guides,
+  not the mock-ups.
+- `phase-metrics` (P2): render elapsed time and consumption per phase.
 
 ### Beyond Updates
 

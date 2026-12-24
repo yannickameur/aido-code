@@ -4,15 +4,17 @@ PROJECT_CONTRACT.md`` §2).
 Parses a project's ``aido.yaml`` — the launch manifest only, never the
 executable contract itself (``ROADMAP.md``, §3, parsed by a different,
 later WorkItem). A user project's manifest knows exactly four things —
-which project, which roadmap, which resources, which first instruction —
+which project, which roadmap, which resources, which first instruction
+(plus, optionally, the DEV time budget: ``execution.dev_budget``) —
 and never a worker, a provider, a model, or a ``workers.yaml`` path
 (that boundary belongs to ``aido_code.worker_config``, §4).
 
 **Allowed top-level keys, exhaustively**: ``schema_version``, ``project``
 (``id``/``name``/``workspace``), ``roadmap``, ``resources``,
-``initial_prompt``. Any other top-level key — ``workers``, ``providers``,
-``models``, ``mvp``, ``work_items``, ``qa``, ``execution``, ``git``, or
-anything else — is rejected, fail-closed, before a single field is
+``initial_prompt``, and the optional ``execution`` (``dev_budget`` only,
+never a permission policy). Any other key — ``workers``, ``providers``,
+``models``, ``mvp``, ``work_items``, ``qa``, ``git``,
+``execution.permission_mode``, or anything else — is rejected, fail-closed, before a single field is
 trusted. This mirrors ``ai-dev-orchestrator``'s own
 ``orchestrator.project_config._reject_unknown_keys``/
 ``_PROJECT_ID_PATTERN``/secret-substring guard-rail shapes, but
@@ -46,6 +48,8 @@ from typing import Any, Mapping
 
 import yaml
 
+from orchestrator.project_config import DevBudget, parse_dev_budget
+
 __all__ = [
     "SUPPORTED_SCHEMA_VERSION",
     "ProjectManifestError",
@@ -64,7 +68,8 @@ DEFAULT_MANIFEST_FILENAME = "aido.yaml"
 # matching, never a general secret scanner.
 _FORBIDDEN_KEY_SUBSTRINGS = ("api_key", "apikey", "token", "secret", "password", "passwd", "credential")
 
-_TOP_LEVEL_KEYS = frozenset({"schema_version", "project", "roadmap", "resources", "initial_prompt"})
+_TOP_LEVEL_KEYS = frozenset({"schema_version", "project", "roadmap", "resources", "initial_prompt", "execution"})
+_EXECUTION_KEYS = frozenset({"dev_budget"})
 _PROJECT_KEYS = frozenset({"id", "name", "workspace"})
 
 # Same pattern ai-dev-orchestrator's own project_config._PROJECT_ID_PATTERN
@@ -180,11 +185,13 @@ class ProjectIdentity:
 class ProjectManifest:
     """A fully loaded, validated ``aido.yaml`` (schema v1, §2)."""
 
-    __slots__ = ("schema_version", "project", "roadmap", "resources", "initial_prompt", "source_path")
+    __slots__ = (
+        "schema_version", "project", "roadmap", "resources", "initial_prompt", "source_path", "dev_budget",
+    )
 
     def __init__(
         self, *, schema_version: int, project: ProjectIdentity, roadmap: Path, resources: Path,
-        initial_prompt: str, source_path: Path,
+        initial_prompt: str, source_path: Path, dev_budget: DevBudget | None = None,
     ) -> None:
         self.schema_version = schema_version
         self.project = project
@@ -192,6 +199,7 @@ class ProjectManifest:
         self.resources = resources
         self.initial_prompt = initial_prompt
         self.source_path = source_path
+        self.dev_budget = dev_budget if dev_budget is not None else DevBudget()
 
 
 def load_project_manifest(path: str | Path) -> ProjectManifest:
@@ -238,7 +246,17 @@ def load_project_manifest(path: str | Path) -> ProjectManifest:
 
     initial_prompt = _require_str(top, "initial_prompt", context="aido.yaml")
 
+    dev_budget = None
+    if "execution" in top:
+        execution_data = _require_mapping(top["execution"], context="execution")
+        _reject_unknown_keys(execution_data, _EXECUTION_KEYS, context="execution")
+        if "dev_budget" in execution_data:
+            try:
+                dev_budget = parse_dev_budget(execution_data["dev_budget"])
+            except ValueError as exc:
+                raise InvalidProjectManifestError(f"execution.dev_budget: {exc}") from exc
+
     return ProjectManifest(
         schema_version=schema_version, project=project, roadmap=roadmap, resources=resources,
-        initial_prompt=initial_prompt, source_path=source_path,
+        initial_prompt=initial_prompt, source_path=source_path, dev_budget=dev_budget,
     )

@@ -132,7 +132,7 @@ class TestSuccessfulBootstrap:
 
         # --lang fr matches the readiness record's language expectation
         assert entrypoint.main(["validate", "--lang", "fr"]) == 0
-        assert capsys.readouterr().out == "VALID\nCurrent milestone: DRAFT\nNot executable.\n"
+        assert capsys.readouterr().out == "VALID\nCurrent milestone: DRAFT\nNot executable.\nBudget DEV : 900s, jusqu'à 2 x 300s si progression nouvelle (plafond 1500s).\n"
         assert entrypoint.main(["run", "--lang", "fr"]) != 0
         assert "Not executable" in capsys.readouterr().err
 
