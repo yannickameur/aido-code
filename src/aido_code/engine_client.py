@@ -214,6 +214,28 @@ class EngineClient:
             )
         return cancel(work_item_id, reason=reason, dry_run=dry_run)
 
+    def _campaign_api(self, name: str) -> Any:
+        method = getattr(self._engine, name, None)
+        if method is None:
+            raise EngineCompatibilityError(
+                "installed ai-dev-orchestrator has no test campaigns. Upgrade ai-dev-orchestrator."
+            )
+        return method
+
+    def run_campaign(
+        self, stage: str, *, rerun: bool = False, on_event: Callable[[Any], None] | None = None,
+    ) -> Any:
+        """``OrchestratorEngine.run_campaign`` (engine >= 0.2.24)."""
+        return self._campaign_api("run_campaign")(stage, rerun=rerun, on_event=on_event)
+
+    def campaign_status(self) -> tuple[Any, ...]:
+        """``OrchestratorEngine.campaign_status`` (engine >= 0.2.24), read-only."""
+        return self._campaign_api("campaign_status")()
+
+    def release(self, *, rerun: bool = False, on_event: Callable[[Any], None] | None = None) -> Any:
+        """``OrchestratorEngine.release`` (engine >= 0.2.24): a gate, never a publication."""
+        return self._campaign_api("release")(rerun=rerun, on_event=on_event)
+
     def close(self) -> None:
         self._engine.close()
 

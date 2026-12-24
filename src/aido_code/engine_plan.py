@@ -149,7 +149,8 @@ def build_engine_plan(
     )
     # The engine owns the effective permission policy (project restriction, worker
     # declaration, default STANDARD); the frontend states none and chooses nothing.
-    execution = ExecutionConfig(permission_mode=None)
+    # Only the DEV time budget is the project's to set.
+    execution = ExecutionConfig(permission_mode=None, dev_budget=manifest.dev_budget)
     git = GitConfig(base_branch=_GIT_BASE_BRANCH)
     mvp = MVPConfig(
         id=milestone.id,
@@ -157,7 +158,10 @@ def build_engine_plan(
         acceptance_criteria=milestone.acceptance_criteria,
     )
     work_items = tuple(_build_work_item(item) for item in milestone.work_items)
-    qa_commands = tuple(_build_qa_command(qa) for qa in milestone.qa_commands)
+    stages = {
+        stage: tuple(_build_qa_command(qa) for qa in milestone.qa_commands if qa.stage == stage)
+        for stage in ("workitem", "post_merge", "release")
+    }
 
     return ProjectConfig(
         schema_version=SUPPORTED_SCHEMA_VERSION,
@@ -167,7 +171,9 @@ def build_engine_plan(
         git=git,
         mvp=mvp,
         work_items=work_items,
-        qa_commands=qa_commands,
+        qa_commands=stages["workitem"],
+        post_merge_commands=stages["post_merge"],
+        release_commands=stages["release"],
         qa_protected_paths=milestone.protected_test_paths,
         source_path=roadmap.source_path,
     )

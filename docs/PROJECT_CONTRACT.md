@@ -59,9 +59,11 @@ initial_prompt: >
 ```
 
 **Allowed top-level keys, exhaustively**: `schema_version`, `project`
-(`id`/`name`/`workspace`), `roadmap`, `resources`, `initial_prompt`. Any
-other top-level key — `workers`, `providers`, `models`, `mvp`,
-`work_items`, `qa`, `execution`, `git`, or anything else — is rejected,
+(`id`/`name`/`workspace`), `roadmap`, `resources`, `initial_prompt`, and the
+optional `execution`, which holds `dev_budget` only (`timeout_seconds` 900,
+`extension_seconds` 300, `max_extensions` 2; `0` disables extensions; invalid
+values are refused). Any other key — `workers`, `providers`, `models`, `mvp`,
+`work_items`, `qa`, `git`, or anything else — is rejected,
 fail-closed, before a single field is trusted (mirrors
 `ai-dev-orchestrator`'s own `project_config._reject_unknown_keys`
 pattern; this parser reproduces the same fail-closed shape, never a
@@ -235,7 +237,8 @@ Free text. Not parsed structurally.
   positive); `Argv: [...]` a JSON array of non-empty strings (parsed
   with the stdlib `json` module, never a shell string, never a Python
   literal eval — malformed JSON, a non-array, or a non-string element
-  all fail closed).
+  all fail closed). An optional fifth line, `Stage:`, says when the
+  command runs (§3.3); unknown values fail closed.
 - `### Protected tests`: optional, a list of `- ` workspace-relative test file paths (no absolute path, `.` or `..` segments, or duplicates) explicitly approved for QA protection. Existing directories and paths resolving outside the workspace are rejected before engine construction.
 - `### Out of scope`: optional, a list of `- ` bullets. Purely
   descriptive/documentation — never parsed into acceptance criteria,
@@ -254,6 +257,38 @@ Free text. Not parsed structurally.
 - `run` (`aido-code run`) additionally requires `Status: APPROVED`. A
   `DRAFT` milestone is refused cleanly, before any provider/engine
   construction, non-zero exit, never a traceback (see §7).
+
+### 3.3 QA stages (test pyramid)
+
+| `Stage:` | When AIDO runs it | A required failure |
+|---|---|---|
+| `workitem` (default) | before each WorkItem merge | blocks the WorkItem |
+| `post_merge` | once, on `main`, after a governed merge | the run exits 1; the merge is kept; release refused |
+| `release` | `aido release` / `aido campaign release` only | release refused |
+
+```markdown
+#### QA-02 — Smoke
+
+Kind: smoke
+Required: true
+Timeout: 600
+Argv: ["./scripts/smoke.sh"]
+Stage: post_merge
+```
+
+- A `### QA` without any `Stage:` line behaves exactly as before. Staged
+  commands add to the pre-merge gate: at least one required `workitem`
+  command must remain. Moving an existing mandatory command to a later
+  stage is an explicit, reviewable edit of this file.
+- `release` is the **complete** campaign: every command of every stage, on
+  the exact base-branch commit.
+- A recorded PASS is reused only for the same stage, command definition and
+  commit (release: less than 24 h old). `--rerun` replays everything.
+- Commands, scenarios, devices and environments belong to the project. Each
+  command must run unattended, bound its own environment, leave the Git
+  working tree clean (ignore its outputs) and exit non-zero on any failed or
+  skipped mandatory check: AIDO reads the exit status only.
+- Manual checks are not campaigns: AIDO records no manual PASS.
 
 ## 4. AIDO global worker configuration
 
@@ -364,11 +399,11 @@ purpose):
 |---|---|
 | `project` (`ProjectIdentity`) | `id`/`name`/`workspace` from the manifest (§2); `state_dir` computed with the **same formula** `ai-dev-orchestrator`'s own `project_config._default_state_dir(project_id)` uses (`~/.local/state/ai-dev-orchestrator/projects/<project.id>/`) — same convention, same location, so a project already governed under the legacy path is never orphaned or duplicated (this must be verified by an offline test with a fixed, fake `HOME`) |
 | `workers_registry_path` | always `None` — never set, never derived from anything in the manifest |
-| `execution` (`ExecutionConfig`) | `permission_mode=None` — AIDO Code states no permission policy and never chooses one by provider or backend (the manifest carries no `execution:` section, §2). The engine owns the effective policy: an explicit project restriction is never weakened, a worker may declare `permission_mode` in the operator's registry (explicit opt-in), and the default is `standard`. A worker the policy makes unlaunchable is refused by `aido validate` with a clear message |
+| `execution` (`ExecutionConfig`) | `dev_budget` from the manifest (§2, engine defaults when omitted); `permission_mode=None` — AIDO Code states no permission policy and never chooses one by provider or backend (the manifest cannot carry one, §2). The engine owns the effective policy: an explicit project restriction is never weakened, a worker may declare `permission_mode` in the operator's registry (explicit opt-in), and the default is `standard`. A worker the policy makes unlaunchable is refused by `aido validate` with a clear message |
 | `git` (`GitConfig`) | `base_branch="main"` — the same default `ProjectConfig.load()` already uses when a legacy `aido.yaml`'s own `git:` section is omitted |
 | `mvp` (`MVPConfig`) | `id=<ROADMAP.md's Current milestone ### ID, verbatim>`; `objective=<the combined template from §5>`; `acceptance_criteria=<Current milestone's own ### Acceptance criteria bullets, verbatim, never merged with WorkItem-level criteria>` |
 | `work_items` (`tuple[WorkItemConfig, ...]`) | one `WorkItemConfig` per parsed WorkItem (§3.1), fields copied verbatim (`id`, `title`, `required_capabilities` from `Capabilities:`, `dependencies` from `Dependencies:`, `acceptance_criteria` from its own bullets, optional `instruction_scope` from `Instruction scope:`) |
-| `qa_commands` (`tuple[ValidationCommand, ...]`) | one `ValidationCommand` per parsed QA entry (§3.1), fields copied verbatim |
+| `qa_commands`, `post_merge_commands`, `release_commands` (`tuple[ValidationCommand, ...]`) | one `ValidationCommand` per parsed QA entry (§3.1), fields copied verbatim, split by `Stage:` (§3.3) |
 | `qa_protected_paths` | the milestone's optional `### Protected tests` bullets, verbatim (workspace-relative); `()` when the section is absent (historical behaviour). Only declared paths are protected |
 | `source_path` | the resolved `roadmap` path (the actual normative source, more meaningful here than the manifest path itself) |
 
@@ -435,6 +470,16 @@ this plan only supplies *what's available* and *what to do*; nothing in
   (6) call `OrchestratorEngine(...).run()`. No orchestration is ever
   duplicated — this is exactly `MVPManager.run_next_work_item`'s
   existing loop, reached the same way `.run()` already reaches it today.
+- **`aido-code campaign (post_merge | release) [--rerun]`** and
+  **`aido-code release [--rerun]`**: require `Status: APPROVED` and a clean
+  checkout (`post_merge` and `release`: the tip of `main`). No worker is
+  launched, nothing is tagged, pushed or published. `release` also requires
+  every WorkItem of the milestone to be completed or cancelled, gated, merged
+  and QA-passed; it records the attempt and, when it passes, marks the
+  milestone released — later WorkItems go in a new milestone. Exit 0 passed,
+  1 not passed or refused, 2 usage, 130 interrupted (finished results are
+  kept). A nightly or manual run is the project's CI calling
+  `aido campaign release --rerun`; AIDO schedules nothing.
 - **`/workers`, `/workers --probe`**: unchanged code path — because the
   engine is now always constructed with the AIDO global registry
   injected (§6), these commands already show AIDO's own workers with

@@ -75,7 +75,7 @@ class TestValidMinimalManifest:
 class TestUnknownTopLevelKeys:
     @pytest.mark.parametrize(
         "extra_key",
-        ["workers", "providers", "models", "mvp", "work_items", "qa", "execution", "git", "made_up_key"],
+        ["workers", "providers", "models", "mvp", "work_items", "qa", "git", "made_up_key"],
     )
     def test_rejected(self, tmp_path: Path, extra_key: str) -> None:
         project_dir = tmp_path / "project"

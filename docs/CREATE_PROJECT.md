@@ -34,6 +34,17 @@ aido init --flutter . mon-projet-flutter
 
 [Voir le format du manifeste et de la roadmap](PROJECT_CONTRACT.md). Gardez les références dans le dépôt, sans secrets ni chemins propres à un poste. Ignorez les sorties de compilation, caches et fichiers locaux avant de les ajouter à Git.
 
+**Consignes de rôle (recette ciblée, revue indépendante).** `aido init` ne les crée pas, et un lot qui ne déclare rien n'en reçoit aucune. Pour en bénéficier sur les nouveaux lots :
+
+1. écrivez à la racine un `AGENTS.md` propre au projet ;
+2. copiez depuis le dépôt du moteur `resources/roles/dev/AGENTS.md` et `review/AGENTS.md`, plus `ux/` et `ui/` pour un lot d'interface, aux mêmes chemins ;
+3. committez-les sur `main`, hors d'un lot en cours ;
+4. ajoutez `Instruction scope: backend` ou `frontend` sous `Capabilities:` de chaque nouvelle tâche.
+
+Un guide requis absent arrête le lot avant tout lancement. Les lots existants n'ont rien à migrer.
+
+**Cadence des tests.** Une commande `### QA` sans `Stage:` se joue avant chaque fusion. `Stage: post_merge` la joue une fois sur `main` après la fusion, `Stage: release` seulement à la release (`aido release`). Voir le [contrat, section 3.3](PROJECT_CONTRACT.md).
+
 ## 3. Vérifier les moyens d'exécution
 
 ```bash

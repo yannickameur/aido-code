@@ -22,7 +22,14 @@ from aido_code.readiness import ReadinessError, evaluate_readiness, load_readine
 from aido_code.roadmap import RoadmapError
 from aido_code.i18n import LanguageError, reset_interactive_lang, resolve_lang, set_interactive_lang, t
 from aido_code.live_run import INTERRUPTED_NOTICE, LiveRunRenderer, format_diagnostics, run_interruptibly
-from aido_code.repl import build_status_output, format_run, run, sanitize_for_terminal
+from aido_code.repl import (
+    build_status_output,
+    format_campaign,
+    format_release,
+    format_run,
+    run,
+    sanitize_for_terminal,
+)
 from aido_code.session import SessionError, SessionStore
 from aido_code.session_commands import pick_session, resume_selected
 from aido_code.version_info import format_versions
@@ -57,7 +64,7 @@ def _report_prompt_run(result: RunResult, *, lang: str) -> int:
         return 1
     # A cancelled WorkItem is closed on purpose: it does not fail the run.
     if statuses <= {WorkItemStatus.COMPLETED, WorkItemStatus.CANCELLED}:
-        return 0
+        return _post_merge_exit_code(result)
 
     incomplete = ", ".join(
         f"{sanitize_for_terminal(item.work_item_id)}={sanitize_for_terminal(item.status)}"
@@ -73,6 +80,12 @@ def _report_prompt_run(result: RunResult, *, lang: str) -> int:
     limit = " (cycle limit reached)" if result.reached_max_cycles else ""
     print(f"Error: run incomplete{limit}: {incomplete}", file=sys.stderr)
     return 1
+
+
+def _post_merge_exit_code(result: RunResult) -> int:
+    """A failed smoke campaign is a defect on the base branch: the run says so."""
+    post_merge = getattr(result, "post_merge", None)
+    return 1 if post_merge is not None and not post_merge.passed else 0
 
 
 def _project_command(command: str, *, prompt: bool = False, lang: str = "en") -> int:
@@ -106,6 +119,19 @@ def _project_command(command: str, *, prompt: bool = False, lang: str = "en") ->
                     if context.roadmap.milestone.is_executable
                     else "Not executable."
                 )
+                if context.manifest is not None:
+                    budget = context.manifest.dev_budget
+                    print(t(
+                        "validate.dev_budget" if budget.max_extensions else "validate.dev_budget_fixed",
+                        lang=lang, timeout=budget.timeout_seconds, step=budget.extension_seconds,
+                        count=budget.max_extensions, ceiling=budget.ceiling_seconds,
+                    ))
+                stages = [qa.stage for qa in context.roadmap.milestone.qa_commands]
+                if any(stage != "workitem" for stage in stages):
+                    print(t(
+                        "validate.campaigns", lang=lang, workitem=stages.count("workitem"),
+                        post_merge=stages.count("post_merge"), release=stages.count("release"),
+                    ))
             return 0
         if not context.roadmap.milestone.is_executable:
             print("Error: Current milestone is DRAFT. Not executable.", file=sys.stderr)
@@ -127,7 +153,7 @@ def _project_command(command: str, *, prompt: bool = False, lang: str = "en") ->
                 return 130
             if not prompt:
                 print(format_run(result, include_events=False, lang=lang))
-        return _report_prompt_run(result, lang=lang) if prompt else 0
+        return _report_prompt_run(result, lang=lang) if prompt else _post_merge_exit_code(result)
     except (ProjectManifestError, RoadmapError, ProjectResourcesError,
             WorkerRegistryError, EnginePlanError, EngineError, ReadinessError,
             OSError, ValueError) as exc:
@@ -234,9 +260,40 @@ def _cancel_command(*, work_item_id: str, **options) -> int:
     return 0
 
 
-def _status_command(*, probe: bool) -> int:
+_CAMPAIGN_USAGE = "campaign (post_merge | release) [--rerun]"
+_RELEASE_USAGE = "release [--rerun]"
+
+
+def _campaign_command(*, stage: str | None, rerun: bool, lang: str) -> int:
+    """Plays a campaign (``stage``) or the release gate (``None``) on the
+    checked-out commit. Never launches a worker, tags or pushes."""
     try:
-        print(build_status_output("aido.yaml", probe=probe))
+        context = load_project_command_context("aido.yaml")
+        if not context.roadmap.milestone.is_executable:
+            print("Error: Current milestone is DRAFT. Not executable.", file=sys.stderr)
+            return 1
+        plan = build_engine_plan(context.manifest, context.roadmap, context.resources)
+        renderer = LiveRunRenderer(sys.stdout, lang=lang)
+        with EngineClient.from_config(plan, worker_registry=context.worker_registry) as client:
+            if stage is None:
+                release = client.release(rerun=rerun, on_event=renderer)
+                print(format_release(release, lang=lang))
+                return 0 if release.passed else 1
+            report = client.run_campaign(stage, rerun=rerun, on_event=renderer)
+            print(format_campaign(report, lang=lang))
+            return 0 if report.passed else 1
+    except KeyboardInterrupt:
+        print(t("campaign.interrupted", lang), file=sys.stderr)
+        return 130
+    except (ProjectManifestError, RoadmapError, ProjectResourcesError,
+            WorkerRegistryError, EnginePlanError, EngineError, OSError, ValueError) as exc:
+        print(f"Error: {sanitize_for_terminal(exc)}", file=sys.stderr)
+        return 1
+
+
+def _status_command(*, probe: bool, lang: str = "en") -> int:
+    try:
+        print(build_status_output("aido.yaml", probe=probe, lang=lang))
         return 0
     except (ProjectManifestError, RoadmapError, ProjectResourcesError,
             WorkerRegistryError, EnginePlanError, EngineError, OSError, ValueError) as exc:
@@ -292,7 +349,7 @@ def _run_interactive(session, store, lang: str) -> None:
 def _prompt_command(request: str, lang: str) -> int:
     intent = interpret(request, noninteractive=True).intent
     if intent is Intent.STATUS:
-        return _status_command(probe=False)
+        return _status_command(probe=False, lang=lang)
     if intent is Intent.RUN:
         return _project_command("run", prompt=True, lang=lang)
     print(f"Error: unsupported request: {sanitize_for_terminal(request)}", file=sys.stderr)
@@ -392,11 +449,25 @@ def main(argv: list[str] | None = None) -> int:
             return 2
         return _cancel_command(**parsed)
 
+    if argv and argv[0] in ("campaign", "release"):
+        args = argv[1:]
+        rerun = "--rerun" in args
+        args = [arg for arg in args if arg != "--rerun"]
+        if argv[0] == "release":
+            if args:
+                print(f"Error: usage: {prog} {_RELEASE_USAGE}", file=sys.stderr)
+                return 2
+            return _campaign_command(stage=None, rerun=rerun, lang=lang)
+        if args not in (["post_merge"], ["release"]):
+            print(f"Error: usage: {prog} {_CAMPAIGN_USAGE}", file=sys.stderr)
+            return 2
+        return _campaign_command(stage=args[0], rerun=rerun, lang=lang)
+
     if argv and argv[0] == "status":
         if len(argv) == 1:
-            return _status_command(probe=False)
+            return _status_command(probe=False, lang=lang)
         if len(argv) == 2 and argv[1] == "--probe":
-            return _status_command(probe=True)
+            return _status_command(probe=True, lang=lang)
         print(f"Error: usage: {prog} status [--probe]", file=sys.stderr)
         return 2
 
@@ -429,6 +500,7 @@ def main(argv: list[str] | None = None) -> int:
             "Error: unrecognized argument(s): "
             f"{' '.join(argv)}. {prog} only accepts "
             "'-p [request]', 'init <parent-path> <project-name>', 'validate', 'run', 'reconcile <work-item-id>', 'cancel <work-item-id>', "
+            "'campaign <post_merge|release>', 'release', "
             "'status [--probe]', "
             "'resume', 'version', 'v', or '--continue'; "
             "run it with none to start the REPL.",

@@ -56,12 +56,33 @@ For rollback, keep the previous AIDO environment and restore its
 launcher and compatible global worker registry together; do not downgrade
 packages in the new environment. See [BMAX deployment and rollback](docs/BMAX_DEPLOYMENT.md).
 
-This checkout targets AIDO Code v0.2.13 and requires
-`ai-dev-orchestrator>=0.2.22,<0.3`. No sibling checkout
+This checkout targets AIDO Code v0.2.15 and requires
+`ai-dev-orchestrator>=0.2.24,<0.3` (neither is released yet; the commands
+above install the previous release). No sibling checkout
 and no manual worker configuration are needed: AIDO Code resolves its own
 global worker pool (see "Workers" below). For development, clone this
 repository and install it editable next to an engine checkout
 (`CONTRIBUTING.md`).
+
+### Development time budget
+
+Each development phase (DEV A, DEV B, DEV FIX) starts with 900 s. When that is
+about to expire, AIDO adds 300 s, at most twice (1500 s in all), only if the
+worker produced something new during the last 300 s: a successful tool action
+never seen in that execution, or a new content state of the repository. Output,
+heartbeats and repeated commands do not count. To change it, in `aido.yaml`:
+
+```yaml
+execution:
+  dev_budget:
+    timeout_seconds: 900     # initial budget
+    extension_seconds: 300   # at least 60
+    max_extensions: 2        # 0 disables extensions
+```
+
+`aido validate` prints the budget in force. Local Ollama workers keep their
+qualified limit, and QA command timeouts are unaffected. See the engine's
+`docs/ENGINE_EVENTS.md` for the evidence each provider offers.
 
 ### Command names
 
@@ -104,6 +125,47 @@ resume, which restores AIDO Code's own frontend state with `aido resume`
 or `aido --continue`. Full
 manifest/`ROADMAP.md` contract:
 [`docs/PROJECT_CONTRACT.md`](docs/PROJECT_CONTRACT.md).
+
+## Test cadence and releases
+
+Keep fast tests and impacted critical UI tests before merge, a smoke after
+merge, and the exhaustive campaign for releases, so deterministic checks are
+not replayed by a model:
+
+```markdown
+### QA
+
+#### QA-01 — Fast tests
+
+Kind: unit_test
+Required: true
+Timeout: 600
+Argv: ["./scripts/test-fast.sh"]
+
+#### QA-02 — Smoke
+
+Kind: smoke
+Required: true
+Timeout: 600
+Argv: ["./scripts/smoke.sh"]
+Stage: post_merge
+
+#### QA-03 — Full end-to-end matrix
+
+Kind: integration_test
+Required: true
+Timeout: 3600
+Argv: ["./scripts/e2e-matrix.sh"]
+Stage: release
+```
+
+`aido run` plays the first before each merge and the second after it. `aido
+release` requires all three to pass on the exact commit of `main`; it never
+tags or publishes. `aido campaign release` replays the campaign outside any
+cycle (by hand or from your CI). The scripts are yours: AIDO only reads their
+exit status. A combinatorial matrix a model replays by hand stays expensive
+until it is scripted and removed from the WorkItem acceptance criteria. See
+[section 3.3 of the project contract](docs/PROJECT_CONTRACT.md).
 
 ## A delivery merged by hand
 

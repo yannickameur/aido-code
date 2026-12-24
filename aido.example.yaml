@@ -16,6 +16,13 @@ roadmap: "./ROADMAP.md"
 
 resources: "./resources"
 
+# Optional: DEV A/B time budget (these are the defaults).
+# execution:
+#   dev_budget:
+#     timeout_seconds: 900
+#     extension_seconds: 300
+#     max_extensions: 2       # 0 disables extensions
+
 initial_prompt: >
   Read ROADMAP.md and the project resources referenced by it before doing
   any work. Execute only the currently approved milestone. Respect its

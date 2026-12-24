@@ -199,7 +199,7 @@ class TestOldProjectStaysCompatible:
         monkeypatch.chdir(target)
 
         assert entrypoint.main(["validate"]) == 0
-        assert capsys.readouterr().out == "VALID\nCurrent milestone: APPROVED\nExecutable.\n"
+        assert capsys.readouterr().out == "VALID\nCurrent milestone: APPROVED\nExecutable.\nDEV budget: 900s, up to 2 x 300s on new progress (ceiling 1500s).\n"
 
     def test_no_readiness_record_run_reaches_engine(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch,

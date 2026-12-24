@@ -202,6 +202,78 @@ def format_status(milestone: CurrentMilestone, snapshot: ProjectStatusSnapshot) 
     return "\n".join(lines)
 
 
+def _verdict_line(report: object, *, lang: str) -> str:
+    return t("campaign.passed" if report.passed else "campaign.failed", lang)
+
+
+def _unmet(report: object) -> str:
+    return ", ".join(
+        f"{sanitize_for_terminal(c.command_id)}={sanitize_for_terminal(c.status)}"
+        for c in report.commands if c.required and c.status != "passed"
+    )
+
+
+def format_campaign(report: object, *, lang: str = "en") -> str:
+    """One ``CampaignReport``: every command with its status, and the output
+    tail of those that did not pass."""
+    lines = [t(
+        "campaign.title", lang, stage=sanitize_for_terminal(report.stage),
+        sha=sanitize_for_terminal(report.head_sha), verdict=_verdict_line(report, lang=lang),
+    )]
+    for command in report.commands:
+        line = (
+            f"  {sanitize_for_terminal(command.command_id)} "
+            f"({t('campaign.required' if command.required else 'campaign.optional', lang)}): "
+            f"{sanitize_for_terminal(command.status)}"
+        )
+        if command.duration_ms is not None:
+            line += f" {command.duration_ms / 1000:.1f}s"
+        if command.reused:
+            line += f" [{t('campaign.reused', lang)}]"
+        lines.append(line)
+        if not command.reused and command.output:
+            lines.extend(f"    | {sanitize_for_terminal(text)}" for text in command.output.splitlines()[-5:])
+    if report.problem:
+        lines.append(t("campaign.problem", lang, value=sanitize_for_terminal(report.problem)))
+    return "\n".join(lines)
+
+
+def format_release(release: object, *, lang: str = "en") -> str:
+    lines = [format_campaign(release.campaign, lang=lang), "", t(
+        "release.title", lang, sha=sanitize_for_terminal(release.head_sha),
+        verdict=t("release.passed" if release.passed else "release.refused", lang),
+    )]
+    for check in release.checks:
+        lines.append(
+            f"  [{'OK' if check.passed else 'KO'}] {sanitize_for_terminal(check.check_id)}: "
+            f"{sanitize_for_terminal(check.summary)}"
+        )
+    lines.append(t("release.nothing_published", lang))
+    return "\n".join(lines)
+
+
+def format_post_merge(report: object, *, lang: str = "en") -> str:
+    if report.passed:
+        return t("post_merge.passed_line", lang, sha=sanitize_for_terminal(report.head_sha))
+    detail = _unmet(report) or sanitize_for_terminal(report.problem)
+    return t("post_merge.failed_line", lang, sha=sanitize_for_terminal(report.head_sha), commands=detail)
+
+
+def format_campaign_status(reports: tuple[object, ...], *, lang: str = "en") -> str:
+    """What the evidence says about the checked-out commit."""
+    lines = [t("campaign.status_title", lang)]
+    for report in reports:
+        required = [c for c in report.commands if c.required]
+        unmet = _unmet(report)
+        lines.append(t(
+            "campaign.status_line", lang, stage=sanitize_for_terminal(report.stage),
+            verdict=_verdict_line(report, lang=lang),
+            sha=sanitize_for_terminal((report.head_sha or "")[:12]),
+            passed=sum(1 for c in required if c.status == "passed"), required=len(required),
+        ) + (f" ({unmet})" if unmet else ""))
+    return "\n".join(lines)
+
+
 def format_run(
     result: RunResult, *, include_events: bool = True,
     include_diagnostics: bool = True, lang: str = "en",
@@ -230,6 +302,10 @@ def format_run(
             if work_item.blocked_reason:
                 line += f" (blocked_reason={sanitize_for_terminal(work_item.blocked_reason)})"
             lines.append(line)
+
+    post_merge = getattr(result, "post_merge", None)
+    if post_merge is not None:
+        lines.extend(("", format_post_merge(post_merge, lang=lang)))
 
     if include_events and result.events:
         lines.append("")
@@ -408,6 +484,7 @@ def build_status_output(
     probe: bool = False,
     provider_adapters: dict[str, object] | None = None,
     subprocess_runner: object | None = None,
+    lang: str | None = None,
 ) -> str:
     """The one `/status` rendering path — also called directly by the
     CLI-level `aido status` (`aido_code.__main__`), never a second
@@ -423,13 +500,15 @@ def build_status_output(
         snapshot = client.status()
         workers = client.workers()
         providers = client.probe_workers() if probe else None
-    return "\n\n".join(
-        [
-            format_status(context.roadmap.milestone, snapshot),
-            "workers:",
-            _format_workers_section(workers, providers),
-        ]
-    )
+        campaigns = (
+            client.campaign_status()
+            if any(qa.stage != "workitem" for qa in getattr(context.roadmap.milestone, "qa_commands", ())) else ()
+        )
+    sections = [format_status(context.roadmap.milestone, snapshot)]
+    if campaigns:
+        sections.append(format_campaign_status(campaigns, lang=lang or interactive_lang()))
+    sections.extend(("workers:", _format_workers_section(workers, providers)))
+    return "\n\n".join(sections)
 
 
 def _run_status(

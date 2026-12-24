@@ -149,7 +149,7 @@ class TestFullProjectLifecycle:
         # `aido-code validate` (CLI-level, provider-free).
         capsys.readouterr()
         assert entrypoint.main(["validate"]) == 0
-        assert capsys.readouterr().out == "VALID\nCurrent milestone: APPROVED\nExecutable.\n"
+        assert capsys.readouterr().out == "VALID\nCurrent milestone: APPROVED\nExecutable.\nDEV budget: 900s, up to 2 x 300s on new progress (ceiling 1500s).\n"
 
         # `aido-code run` (CLI-level): a real OrchestratorEngine WorkItem
         # Flow cycle, offline fake provider/subprocess seams injected the
@@ -369,7 +369,7 @@ class TestInitDraftToApprovedLifecycle:
         # executable. --lang fr matches the readiness record's language.
         capsys.readouterr()
         assert entrypoint.main(["validate", "--lang", "fr"]) == 0
-        assert capsys.readouterr().out == "VALID\nCurrent milestone: DRAFT\nNot executable.\n"
+        assert capsys.readouterr().out == "VALID\nCurrent milestone: DRAFT\nNot executable.\nBudget DEV : 900s, jusqu'à 2 x 300s si progression nouvelle (plafond 1500s).\n"
 
         # `aido-code run` on that same DRAFT project: refused before any
         # engine/provider is ever constructed.
@@ -413,7 +413,7 @@ class TestInitDraftToApprovedLifecycle:
         # now-valid ROADMAP.md yield APPROVED and executable.
         capsys.readouterr()
         assert entrypoint.main(["validate", "--lang", "fr"]) == 0
-        assert capsys.readouterr().out == "VALID\nCurrent milestone: APPROVED\nExecutable.\n"
+        assert capsys.readouterr().out == "VALID\nCurrent milestone: APPROVED\nExecutable.\nBudget DEV : 900s, jusqu'à 2 x 300s si progression nouvelle (plafond 1500s).\n"
         assert (target / "aido.yaml").read_text() == manifest_text
 
         # `aido-code run`: a real OrchestratorEngine WorkItem Flow cycle,

@@ -24,6 +24,8 @@ internal-only.
 | `status` | Implemented (CLI-level; also `/status` in the REPL) | Same rendering as `/status` below, one shared implementation | No |
 | `reconcile <work-item-id> (--dry-run \| --reason <text>) [--requalify-with-merged-checks]` | Implemented | Record a QA-passed candidate merged by hand after a base divergence; exit 0 ready/done, 3 new QA required, 1 refused, 2 usage | No |
 | `cancel <work-item-id> (--dry-run \| --reason <text>)` | Implemented | Close a WorkItem delivered or dropped outside the engine, also on a DRAFT milestone; exit 0 ready/done, 1 refused, 2 usage | No |
+| `campaign (post_merge \| release) [--rerun]` | Implemented | Play a test campaign on the checked-out commit (`docs/PROJECT_CONTRACT.md` §3.3); exit 0 passed, 1 not passed or refused, 2 usage, 130 interrupted | No |
+| `release [--rerun]` | Implemented | Release gate on the tip of `main`, with the complete campaign; never tags, pushes or publishes; same exit codes | No |
 | `version`, `v` | Implemented | Read installed AIDO Code, engine and Python versions; no project required | No |
 | `status --probe` | Implemented (CLI-level; also `/status --probe` in the REPL) | Same rendering as `/status --probe` below, one shared implementation | Yes |
 | `/help` | Implemented | List available commands | No |
@@ -51,7 +53,8 @@ internal-only.
 Each command maps directly to one `OrchestratorEngine` call (see
 `docs/ENGINE_CONTRACT.md`): `status`/`/status` → `.status()`, `/workers`
 → `.workers()`, `validate`/`/validate` → `.validate()`, `run`/`/run` →
-`.run()`, `cancel` → `.cancel_work_item()`, `reconcile` → `.reconcile_delivery()` (see
+`.run()`, `cancel` → `.cancel_work_item()`, `campaign` → `.run_campaign()`, `release` →
+`.release()`, `reconcile` → `.reconcile_delivery()` (see
 `docs/CREATE_PROJECT.md`, section 6). `/config` shows the loaded manifest/roadmap facts plus
 `.validate()`'s `ProjectSnapshot`, never a raw file dump. `run`/`/run`
 is also how a project resumes; see "Session resume vs. project run" in
