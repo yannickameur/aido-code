@@ -362,3 +362,27 @@ def test_event_history_has_fixed_bound(tmp_path):
             await pilot.pause()
             assert "output 5" not in _texts(app) and "output 2005" in _texts(app)
     asyncio.run(go())
+
+
+def test_the_interface_shows_the_cause_of_a_failed_check(tmp_path, monkeypatch):
+    check = SimpleNamespace(
+        work_item_id="WI-1", command_id="unit", status="failed", duration_ms=1500, exit_code=1,
+        output_tail="FAILED test_login", recovered=False,
+    )
+
+    class Client(FakeClient):
+        def run(self, *, on_event=None, interrupt=None, **_):
+            return RunResult(1, False, False, (), check_diagnostics=(check,))
+
+    async def go():
+        monkeypatch.setattr(repl.EngineClient, "open", classmethod(lambda cls, *a, **k: Client(threading.Event())))
+        app = AidoApp(ReplState(store=SessionStore(tmp_path / "sessions")), "en")
+        async with app.run_test(size=(100, 30)) as pilot:
+            await _type(pilot, "/run")
+            await app.workers.wait_for_complete()
+            await pilot.pause()
+            shown = "\n".join(_texts(app))
+            assert "WI-1: check unit failed 1.5s exit_code=1" in shown
+            assert "| FAILED test_login" in shown
+
+    asyncio.run(go())

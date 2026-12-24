@@ -4,7 +4,7 @@
 ``LiveRunRenderer`` is the ``on_event`` callback handed to
 ``OrchestratorEngine.run()`` (via ``EngineClient.run``). It renders only
 public ``EngineEvent`` fields as they arrive, and ``format_diagnostics``
-renders every ``RunResult.diagnostics`` entry. Nothing here reads Git,
+renders ``RunResult.diagnostics`` and ``RunResult.check_diagnostics``. Nothing here reads Git,
 SQLite, ``.ralph`` or subprocess output, classifies backend text, or
 infers a cause the engine did not report. Every dynamic value goes
 through ``sanitize_for_terminal()``.
@@ -15,6 +15,7 @@ from __future__ import annotations
 from typing import Any, TextIO
 
 from aido_code.i18n import event_label, t
+from aido_code.repl import check_facts, check_output_lines
 from aido_code.repl import sanitize_for_terminal as _clean
 
 _METADATA_FIELDS = (
@@ -247,10 +248,12 @@ def run_interruptibly(client: Any, sink: object | None, interrupt: object | None
         return None
 
 
-def format_diagnostics(diagnostics: object, *, lang: str = "en") -> str:
-    """Render every ``FailureDiagnostic``; ``""`` when there are none."""
+def format_diagnostics(diagnostics: object, *, checks: object = (), lang: str = "en") -> str:
+    """Render every ``FailureDiagnostic`` and failed QA ``CheckDiagnostic``;
+    ``""`` when there are none."""
     entries = list(diagnostics or ())
-    if not entries:
+    failed_checks = list(checks or ())
+    if not entries and not failed_checks:
         return ""
     lines = [t("diag.title", lang)]
     for diag in entries:
@@ -258,7 +261,23 @@ def format_diagnostics(diagnostics: object, *, lang: str = "en") -> str:
             lines.extend(_format_diagnostic(diag, lang=lang))
         except Exception:
             lines.append(f"  {_clean(_get(diag, 'work_item_id'))}: {t('diag.unrenderable', lang)}")
+    for check in failed_checks:
+        try:
+            lines.extend(_format_check(check, lang=lang))
+        except Exception:
+            lines.append(f"  {_clean(_get(check, 'work_item_id'))}: {t('diag.unrenderable', lang)}")
     return "\n".join(lines)
+
+
+def _format_check(check: object, *, lang: str) -> list[str]:
+    head = (
+        f"  {_clean(_get(check, 'work_item_id'))}: {t('diag.check', lang)} "
+        f"{_clean(_get(check, 'command_id'))} {_clean(_get(check, 'status'))}"
+        + check_facts(_get(check, "duration_ms"), _get(check, "exit_code"))
+    )
+    if _get(check, "recovered"):
+        head += f" ({t('diag.check_recovered', lang)})"
+    return [head, *check_output_lines(_get(check, "output_tail") or "")]
 
 
 def _format_diagnostic(diag: object, *, lang: str = "en") -> list[str]:
@@ -268,6 +287,14 @@ def _format_diagnostic(diag: object, *, lang: str = "en") -> list[str]:
 
     def row(*parts: str) -> str:
         return "    " + " ".join(part for part in parts if part)
+
+    if _get(diag, "recovered"):
+        # Resumed successfully: an interruption, not a failure of the run.
+        return [
+            f"  {_clean(_get(diag, 'work_item_id'))}: {t('diag.resumed_in', lang)} {_clean(_get(diag, 'phase'))}",
+            row(opt("worker", "worker_display_name"), opt("worker_id", "worker_id"), opt("provider", "provider")),
+            f"    {t('diag.summary', lang)}: {_clean(_get(diag, 'summary'))}",
+        ]
 
     lines = [
         f"  {_clean(_get(diag, 'work_item_id'))}: {t('diag.failed_in', lang)} {_clean(_get(diag, 'phase'))}",

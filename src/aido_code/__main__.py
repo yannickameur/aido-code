@@ -32,6 +32,7 @@ from aido_code.repl import (
 )
 from aido_code.session import SessionError, SessionStore
 from aido_code.session_commands import pick_session, resume_selected
+from aido_code.update_view import checked_lines
 from aido_code.version_info import format_versions
 from orchestrator.worker_registry import WorkerRegistryError
 
@@ -54,7 +55,9 @@ def _isolated_stdin() -> Iterator[None]:
 
 def _report_prompt_run(result: RunResult, *, lang: str) -> int:
     print(format_run(result, include_events=False, include_diagnostics=False, lang=lang))
-    diagnostics = format_diagnostics(result.diagnostics, lang=lang)
+    diagnostics = format_diagnostics(
+        result.diagnostics, checks=getattr(result, "check_diagnostics", ()), lang=lang,
+    )
     if diagnostics:
         print(diagnostics, file=sys.stderr)
 
@@ -403,10 +406,12 @@ def main(argv: list[str] | None = None) -> int:
             return 130
 
     if argv and argv[0] in ("version", "v"):
-        if len(argv) != 1:
-            print(f"Error: usage: {prog} {argv[0]}", file=sys.stderr)
+        if argv[1:] not in ([], ["--check"]):
+            print(f"Error: usage: {prog} {argv[0]} [--check]", file=sys.stderr)
             return 2
         print(format_versions())
+        if argv[1:]:
+            print("\n".join(map(sanitize_for_terminal, checked_lines(lang=lang))))
         return 0
 
     if argv and argv[0] == "init":
@@ -502,7 +507,7 @@ def main(argv: list[str] | None = None) -> int:
             "'-p [request]', 'init <parent-path> <project-name>', 'validate', 'run', 'reconcile <work-item-id>', 'cancel <work-item-id>', "
             "'campaign <post_merge|release>', 'release', "
             "'status [--probe]', "
-            "'resume', 'version', 'v', or '--continue'; "
+            "'resume', 'version [--check]', 'v', or '--continue'; "
             "run it with none to start the REPL.",
             file=sys.stderr,
         )

@@ -62,6 +62,8 @@ is also how a project resumes; see "Session resume vs. project run" in
 
 `aido version` and `aido v` (also `aido-code` or `python -m aido_code`) display the actual installed package versions and active Python interpreter version. `/version` and `/v` do the same inside the REPL/Textual interface. This read-only query requires no `aido.yaml`, session, worker selection, quota probe or external CLI call. It never guesses a missing package version: `not installed` is shown instead.
 
+With `--check`, the same commands then render `OrchestratorEngine.check_updates()`: every item with installed and latest version, status, source, observation time and the reason for `unknown`. The interactive terminal (TTY) also calls it on a daemon thread at start-up and prints at most one line, once per version and 24 hours, for `update_available` and `incompatible` only. No other command calls it. AIDO Code opens no connection itself and updates nothing.
+
 ## Autonomous AIDO project contract
 
 Full grammar/schema: `docs/PROJECT_CONTRACT.md`.

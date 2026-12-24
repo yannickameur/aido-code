@@ -35,6 +35,7 @@ from aido_code import repl
 from aido_code.i18n import t
 from aido_code.intent import Intent, interpret
 from aido_code.live_run import render_event, simplified_event_sentence
+from aido_code.update_view import start_update_notice
 from aido_code.repl import ReplState, dispatch_line, sanitize_for_terminal
 from aido_code.session import project_manifest_path
 
@@ -204,8 +205,11 @@ class AidoApp(App[None]):
         Binding("pagedown", "scroll_log(1)", show=False),
     ]
 
-    def __init__(self, state: ReplState, lang: str, **dispatch_kwargs: object) -> None:
+    def __init__(
+        self, state: ReplState, lang: str, *, notify_updates: bool = False, **dispatch_kwargs: object,
+    ) -> None:
         super().__init__()
+        self._notify_updates = notify_updates
         self.state = state
         self.lang = lang
         self._dispatch_kwargs = dispatch_kwargs
@@ -244,6 +248,12 @@ class AidoApp(App[None]):
         self.add_message("info", t("help.title", self.lang))
         self.query_one("#prompt", Input).focus()
         self.action_refresh_quota()
+        if self._notify_updates:
+            start_update_notice(self._show_update_notice, lang=self.lang)
+
+    def _show_update_notice(self, line: str) -> None:
+        """Update thread: the app may already be gone, which is fine."""
+        self.call_from_thread(self.add_message, "info", sanitize_for_terminal(line))
 
     def _check_terminal_shutdown(self) -> None:
         if self._terminal_shutdown.is_set():
@@ -648,7 +658,8 @@ def isolated_terminal() -> Iterator[None]:
 
 
 def run_tui(state: ReplState, lang: str, **dispatch_kwargs: object) -> None:
-    app = AidoApp(state, lang, **dispatch_kwargs)
+    # Only the real terminal front end announces updates.
+    app = AidoApp(state, lang, notify_updates=True, **dispatch_kwargs)
     try:
         with isolated_terminal():
             previous = {sig: signal.getsignal(sig) for sig in (signal.SIGHUP, signal.SIGTERM)}

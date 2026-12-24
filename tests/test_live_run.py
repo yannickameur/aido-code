@@ -10,11 +10,11 @@ from types import SimpleNamespace
 import pytest
 
 from orchestrator.engine import EngineEvent, RunResult
-from orchestrator.engine_events import FailureDiagnostic
+from orchestrator.engine_events import CheckDiagnostic, FailureDiagnostic
 
 from aido_code.engine_client import EngineClient, EngineCompatibilityError
 from aido_code.live_run import LiveRunRenderer, format_diagnostics, render_event, simplified_event_sentence
-from aido_code.repl import format_run
+from aido_code.repl import format_campaign, format_post_merge, format_run
 
 
 def _event(kind: str, payload: dict | None = None, **fields: object) -> EngineEvent:
@@ -269,3 +269,67 @@ def module_events():
     from orchestrator import engine_events
 
     return engine_events
+
+
+def _check(**overrides: object) -> CheckDiagnostic:
+    values = dict(
+        work_item_id="wi-1", command_id="unit", status="failed", duration_ms=12_300, exit_code=2,
+        output_tail="collected 3\nFAILED test_login",
+    )
+    values.update(overrides)
+    return CheckDiagnostic(**values)
+
+
+class TestCheckCause:
+    @pytest.mark.parametrize("lang,label", [("en", "check unit"), ("fr", "contrôle unit")])
+    @pytest.mark.parametrize("status,exit_code", [("failed", 2), ("error", None), ("timeout", None)])
+    def test_a_failed_check_shows_its_facts_and_the_end_of_its_output(
+        self, lang: str, label: str, status: str, exit_code: int | None,
+    ) -> None:
+        result = RunResult(1, False, False, (), check_diagnostics=(_check(status=status, exit_code=exit_code),))
+        text = format_run(result, include_events=False, lang=lang)
+        shown = "none" if exit_code is None else exit_code
+        assert f"wi-1: {label} {status} 12.3s exit_code={shown}" in text
+        assert "    | collected 3\n    | FAILED test_login" in text
+
+    def test_empty_and_long_outputs_and_control_sequences(self) -> None:
+        empty = format_diagnostics((), checks=(_check(output_tail=""),))
+        assert "check unit failed" in empty and "|" not in empty
+        long = format_diagnostics((), checks=(_check(output_tail="\n".join(f"line{i}" for i in range(50))),))
+        assert "line29\n" not in long and "    | line30" in long and long.endswith("    | line49")
+        hostile = format_diagnostics((), checks=(_check(command_id="u\x1b[2J", output_tail="a\rb\x1b]0;x\x07"),))
+        assert "\x1b" not in hostile and "\r" not in hostile and "\x07" not in hostile
+
+    @pytest.mark.parametrize("lang,resumed,failed", [
+        ("en", "interrupted then resumed in", "failed in"),
+        ("fr", "interrompu puis repris en phase", "échec en phase"),
+    ])
+    def test_a_recovered_stop_is_not_shown_as_a_failure(self, lang: str, resumed: str, failed: str) -> None:
+        recovered = format_diagnostics((_diag(recovered=True),), lang=lang)
+        assert f"wi-1: {resumed} dev_a" in recovered
+        assert failed not in recovered and "inspect and rerun" not in recovered
+        open_failure = format_diagnostics((_diag(),), lang=lang)
+        assert f"wi-1: {failed} dev_a" in open_failure and resumed not in open_failure
+
+    def test_a_check_passed_later_says_so(self) -> None:
+        text = format_diagnostics((), checks=(_check(recovered=True),), lang="fr")
+        assert "(réussi ensuite pendant ce run)" in text
+
+
+class TestCampaignCause:
+    def test_campaign_and_post_merge_name_the_cut_command(self) -> None:
+        cut = SimpleNamespace(
+            command_id="e2e", required=True, status="timeout", reused=True, duration_ms=600_000,
+            exit_code=None, output="booting\x1b[31m\nwaiting for device",
+        )
+        passed = SimpleNamespace(
+            command_id="unit", required=True, status="passed", reused=False, duration_ms=900,
+            exit_code=0, output="",
+        )
+        report = SimpleNamespace(
+            stage="post_merge", head_sha="abc", passed=False, commands=(passed, cut), problem=None,
+        )
+        for text in (format_campaign(report, lang="fr"), format_post_merge(report, lang="fr")):
+            assert "600.0s exit_code=none" in text
+            assert "    | waiting for device" in text and "\x1b" not in text
+        assert "unit (obligatoire): passed 0.9s\n" in format_campaign(report, lang="fr")

@@ -59,12 +59,14 @@ from aido_code.readiness import ReadinessError, evaluate_readiness, load_readine
 from aido_code.roadmap import CurrentMilestone, RoadmapError
 from aido_code.session import Session, SessionError, SessionProjectError, SessionStore, project_manifest_path
 from aido_code.session_commands import pick_session, resume_selected
+from aido_code.update_view import checked_lines
 from aido_code.version_info import format_versions
 from orchestrator.worker_registry import WorkerRegistryError
 
 COMMANDS: dict[str, str] = {
     "/help": "List available commands.",
     "/version": "Show installed AIDO Code, engine and Python versions.",
+    "/version --check": "Also list available updates and their sources.",
     "/v": "Alias for /version.",
     "/status": "Show the project's real, persisted status, plus the full worker list.",
     "/status --probe": "Same as /status, plus one real provider probe of each worker's state.",
@@ -213,6 +215,19 @@ def _unmet(report: object) -> str:
     )
 
 
+_MAX_CHECK_OUTPUT_LINES = 20
+
+
+def check_facts(duration_ms: int | None, exit_code: int | None) -> str:
+    duration = "" if duration_ms is None else f" {duration_ms / 1000:.1f}s"
+    return f"{duration} exit_code={'none' if exit_code is None else sanitize_for_terminal(exit_code)}"
+
+
+def check_output_lines(output: str) -> list[str]:
+    """The end of a check's own output, one sanitized line per line."""
+    return [f"    | {sanitize_for_terminal(text)}" for text in output.splitlines()[-_MAX_CHECK_OUTPUT_LINES:]]
+
+
 def format_campaign(report: object, *, lang: str = "en") -> str:
     """One ``CampaignReport``: every command with its status, and the output
     tail of those that did not pass."""
@@ -226,13 +241,14 @@ def format_campaign(report: object, *, lang: str = "en") -> str:
             f"({t('campaign.required' if command.required else 'campaign.optional', lang)}): "
             f"{sanitize_for_terminal(command.status)}"
         )
-        if command.duration_ms is not None:
+        if command.status not in ("passed", "missing"):
+            line += check_facts(command.duration_ms, command.exit_code)
+        elif command.duration_ms is not None:
             line += f" {command.duration_ms / 1000:.1f}s"
         if command.reused:
             line += f" [{t('campaign.reused', lang)}]"
         lines.append(line)
-        if not command.reused and command.output:
-            lines.extend(f"    | {sanitize_for_terminal(text)}" for text in command.output.splitlines()[-5:])
+        lines.extend(check_output_lines(command.output))
     if report.problem:
         lines.append(t("campaign.problem", lang, value=sanitize_for_terminal(report.problem)))
     return "\n".join(lines)
@@ -256,7 +272,16 @@ def format_post_merge(report: object, *, lang: str = "en") -> str:
     if report.passed:
         return t("post_merge.passed_line", lang, sha=sanitize_for_terminal(report.head_sha))
     detail = _unmet(report) or sanitize_for_terminal(report.problem)
-    return t("post_merge.failed_line", lang, sha=sanitize_for_terminal(report.head_sha), commands=detail)
+    lines = [t("post_merge.failed_line", lang, sha=sanitize_for_terminal(report.head_sha), commands=detail)]
+    for command in report.commands:
+        if command.status in ("passed", "missing"):
+            continue
+        lines.append(
+            f"  {sanitize_for_terminal(command.command_id)}: {sanitize_for_terminal(command.status)}"
+            + check_facts(command.duration_ms, command.exit_code)
+        )
+        lines.extend(check_output_lines(command.output))
+    return "\n".join(lines)
 
 
 def format_campaign_status(reports: tuple[object, ...], *, lang: str = "en") -> str:
@@ -321,7 +346,9 @@ def format_run(
     if include_diagnostics:
         from aido_code.live_run import format_diagnostics
 
-        diagnostics = format_diagnostics(getattr(result, "diagnostics", ()), lang=lang)
+        diagnostics = format_diagnostics(
+            getattr(result, "diagnostics", ()), checks=getattr(result, "check_diagnostics", ()), lang=lang,
+        )
         if diagnostics:
             lines.extend(("", diagnostics))
 
@@ -832,8 +859,11 @@ def dispatch_line(
     if name == "/help" and not flags:
         output_stream.write(format_help(lang) + "\n")
         return True
-    if name in ("/version", "/v") and not flags:
+    if name in ("/version", "/v") and flags in ([], ["--check"]):
         output_stream.write(format_versions() + "\n")
+        if flags:
+            lines = checked_lines(lang=lang)
+            output_stream.write("\n".join(map(sanitize_for_terminal, lines)) + "\n")
         return True
     if name == "/resume" and len(flags) <= 1:
         try:
