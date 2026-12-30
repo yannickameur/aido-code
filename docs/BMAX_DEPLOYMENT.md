@@ -15,8 +15,8 @@ Gemma (`gemma4:26b-a4b`), Léo (`lfm2.5:24b`) and Lina (`lfm3:1.7b`).
   and local inference also needs the engine's supervised launch. Selection
   falls back to the other providers.
 - Two workers on the same model are not an independent review.
-- The dedicated endpoint is the user service `aido-ollama.service` on a
-  loopback port, distinct from any shared Ollama service.
+- Local workers use the host's single Ollama service (`ollama.service`); the
+  former dedicated `aido-ollama.service` was removed on 2026-12-18.
 - `examples/bmax-workers.yaml` is the historical M3.6 example (two Qwen
   workers). It is kept because tests load it; do not copy it as the current
   registry.
@@ -38,24 +38,16 @@ The BMAX deployment retains the operator's previous cloud configuration,
 including disabled Mistral workers after noninteractive approval stalls.
 Packaged defaults retain their original cloud pool.
 
-The dedicated loopback endpoint uses the existing model storage with:
+The local endpoint is the host's main Ollama service. Its model store, context
+and GPU settings are those of the system unit and its drop-ins.
 
-```text
-OLLAMA_HOST=127.0.0.1:11435
-OLLAMA_CONTEXT_LENGTH=16384
-OLLAMA_NUM_PARALLEL=1
-OLLAMA_MAX_LOADED_MODELS=1
-OLLAMA_KEEP_ALIVE=2m
-OLLAMA_VULKAN=1
-OLLAMA_IGPU_ENABLE=1
-```
-
-The launchers set `CODEX_OSS_BASE_URL` to this endpoint's `/v1` URL unless
-explicitly overridden. Check `/api/tags` on the chosen endpoint for
-`qwen3.5:9b` and `qwen3.5:4b`, then use `aido validate` and `aido status --probe` to verify
-the project and provider. The shared HA-AI Ollama system service is unchanged.
-The dedicated user service is `aido-ollama.service`; it starts with the user
-session. User lingering is not enabled by this deployment.
+The `aido` and `aido-code` launchers set `CODEX_OSS_BASE_URL` to this
+endpoint's `/v1` URL unless explicitly overridden. The service may listen on
+the host address only, so do not assume the loopback address answers. The
+engine's supervised local launch (when `AIDO_LOCAL_INFERENCE_CONFIG` is set)
+separately requires a loopback inventory endpoint. Check `/api/tags` for the
+registry's models, then use `aido validate` and `aido status --probe` to verify
+the project and provider.
 
 ## Worker activity versus terminal heartbeat
 
@@ -76,7 +68,7 @@ Codex is sufficient to check supervision; it does not certify a work item.
 
 For an Ollama `prediction aborted, token repeat limit reached` failure:
 interrupt through AIDO, verify no worker remains, restart only
-`systemctl --user restart aido-ollama.service`, check the endpoint and model,
+`sudo systemctl restart ollama.service`, check the endpoint and model,
 then resume through `aido run`. Never edit SQLite or fabricate business events.
 
 ## Upgrade and rollback
