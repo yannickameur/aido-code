@@ -48,8 +48,8 @@ released AIDO Code frontend and the current stable engine in a fresh environment
 python3.14 -m venv .venv
 . .venv/bin/activate
 pip install \
-  https://github.com/yannickameur/ai-dev-orchestrator/releases/download/v0.2.22/ai_dev_orchestrator-0.2.22-py3-none-any.whl \
-  https://github.com/yannickameur/aido-code/releases/download/v0.2.13/aido_code-0.2.13-py3-none-any.whl
+  https://github.com/yannickameur/ai-dev-orchestrator/releases/download/v0.2.26/ai_dev_orchestrator-0.2.26-py3-none-any.whl \
+  https://github.com/yannickameur/aido-code/releases/download/v0.2.16/aido_code-0.2.16-py3-none-any.whl
 ```
 
 For rollback, keep the previous AIDO environment and restore its
@@ -57,8 +57,8 @@ launcher and compatible global worker registry together; do not downgrade
 packages in the new environment. See [BMAX deployment and rollback](docs/BMAX_DEPLOYMENT.md).
 
 This checkout targets AIDO Code v0.2.16 and requires
-`ai-dev-orchestrator>=0.2.25,<0.3` (neither is released yet; the commands
-above install the previous release). No sibling checkout
+`ai-dev-orchestrator>=0.2.25,<0.3`; the commands above install the current
+releases. No sibling checkout
 and no manual worker configuration are needed: AIDO Code resolves its own
 global worker pool (see "Workers" below). For development, clone this
 repository and install it editable next to an engine checkout
