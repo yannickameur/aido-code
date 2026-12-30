@@ -227,7 +227,7 @@ A loaded engine missing the checked API fails closed.
 
 ## Packaging
 
-AIDO Code depends on the engine release `ai-dev-orchestrator>=0.2.25,<0.3`;
+AIDO Code depends on the engine release `ai-dev-orchestrator>=0.2.27,<0.3`;
 `pyproject.toml` holds the current floor. Publish the engine first: the CI
 installs its released wheel.
 
