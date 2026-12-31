@@ -263,6 +263,90 @@ def _cancel_command(*, work_item_id: str, **options) -> int:
     return 0
 
 
+_REOPEN_USAGE = "reopen <work-item-id> --reason <text>"
+
+
+def _parse_reopen(args: list[str]) -> dict | None:
+    parsed = _parse_cancel(args)
+    if parsed is None or parsed.pop("dry_run"):
+        return None
+    return parsed
+
+
+def _reopen_command(*, work_item_id: str, reason: str) -> int:
+    """Lets the next run resume a failed WorkItem. Never launches a worker."""
+    try:
+        context = load_project_command_context("aido.yaml")
+        if not context.roadmap.milestone.is_executable:
+            print("Error: Current milestone is DRAFT. Not executable.", file=sys.stderr)
+            return 1
+        plan = build_engine_plan(context.manifest, context.roadmap, context.resources)
+        with EngineClient.from_config(plan, worker_registry=context.worker_registry) as client:
+            result = client.reopen_work_item(work_item_id, reason=reason)
+    except (ProjectManifestError, RoadmapError, ProjectResourcesError,
+            WorkerRegistryError, EnginePlanError, EngineError, OSError, ValueError) as exc:
+        print(f"Error: {sanitize_for_terminal(exc)}", file=sys.stderr)
+        return 1
+    print(f"{sanitize_for_terminal(result.work_item_id)}: {sanitize_for_terminal(result.status)}")
+    print("The next run resumes it from its recorded work.")
+    return 0
+
+
+_APPROVE_USAGE = (
+    "approve-test-change <work-item-id> --file <path> --commit <full-sha> (--dry-run | --reason <text>)"
+)
+
+
+def _parse_approve(args: list[str]) -> dict | None:
+    """``cancel`` arguments plus exactly one ``--file`` and one ``--commit``."""
+    found: dict[str, str] = {}
+    rest: list[str] = []
+    pending = list(args)
+    while pending:
+        arg = pending.pop(0)
+        if arg == "--reason" and pending:
+            rest += [arg, pending.pop(0)]
+        elif arg in ("--file", "--commit"):
+            if arg in found or not pending or pending[0].startswith("-"):
+                return None
+            found[arg] = pending.pop(0)
+        else:
+            rest.append(arg)
+    parsed = _parse_cancel(rest)
+    if parsed is None or len(found) != 2:
+        return None
+    return {**parsed, "path": found["--file"], "commit_sha": found["--commit"]}
+
+
+def _approve_command(*, work_item_id: str, **options) -> int:
+    """Approves one exact change of one protected test. Never launches a worker."""
+    try:
+        context = load_project_command_context("aido.yaml")
+        if not context.roadmap.milestone.is_executable:
+            print("Error: Current milestone is DRAFT. Not executable.", file=sys.stderr)
+            return 1
+        plan = build_engine_plan(context.manifest, context.roadmap, context.resources)
+        with EngineClient.from_config(plan, worker_registry=context.worker_registry) as client:
+            result = client.approve_test_change(work_item_id, **options)
+    except (ProjectManifestError, RoadmapError, ProjectResourcesError,
+            WorkerRegistryError, EnginePlanError, EngineError, OSError, ValueError) as exc:
+        print(f"Error: {sanitize_for_terminal(exc)}", file=sys.stderr)
+        return 1
+
+    safe = sanitize_for_terminal
+    print(f"{safe(result.work_item_id)}: {result.outcome}")
+    print(f"  file:          {safe(result.path)}")
+    print(f"  base commit:   {safe(result.base_sha)}")
+    print(f"  commit:        {safe(result.commit_sha)}")
+    print(f"  sha256 before: {result.digest_before}")
+    print(f"  sha256 after:  {result.digest_after}")
+    for line in result.diff.splitlines():
+        print(safe(line))
+    if options["dry_run"]:
+        print("Preflight only: nothing was written.")
+    return 0
+
+
 _CAMPAIGN_USAGE = "campaign (post_merge | release) [--rerun]"
 _RELEASE_USAGE = "release [--rerun]"
 
@@ -454,6 +538,20 @@ def main(argv: list[str] | None = None) -> int:
             return 2
         return _cancel_command(**parsed)
 
+    if argv and argv[0] == "reopen":
+        parsed = _parse_reopen(argv[1:])
+        if parsed is None:
+            print(f"Error: usage: {prog} {_REOPEN_USAGE}", file=sys.stderr)
+            return 2
+        return _reopen_command(**parsed)
+
+    if argv and argv[0] == "approve-test-change":
+        parsed = _parse_approve(argv[1:])
+        if parsed is None:
+            print(f"Error: usage: {prog} {_APPROVE_USAGE}", file=sys.stderr)
+            return 2
+        return _approve_command(**parsed)
+
     if argv and argv[0] in ("campaign", "release"):
         args = argv[1:]
         rerun = "--rerun" in args
@@ -505,6 +603,7 @@ def main(argv: list[str] | None = None) -> int:
             "Error: unrecognized argument(s): "
             f"{' '.join(argv)}. {prog} only accepts "
             "'-p [request]', 'init <parent-path> <project-name>', 'validate', 'run', 'reconcile <work-item-id>', 'cancel <work-item-id>', "
+            "'reopen <work-item-id>', 'approve-test-change <work-item-id>', "
             "'campaign <post_merge|release>', 'release', "
             "'status [--probe]', "
             "'resume', 'version [--check]', 'v', or '--continue'; "

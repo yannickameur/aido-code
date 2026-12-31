@@ -68,6 +68,8 @@ file-based construction path too, but the product path never uses `.open()` at a
 | `.status()` | `ProjectStatusSnapshot` | none, strictly read-only, matches `aido status` |
 | `.reconcile_delivery(work_item_id, reason=None, dry_run=False, requalify_with_merged_checks=False)` | `DeliveryReconciliation` | `dry_run`: none. Otherwise SQLite and one local tag; `requalify_with_merged_checks` also runs the configured QA commands. No provider, no worker, no branch change |
 | `.cancel_work_item(work_item_id, reason=None, dry_run=False)` | `WorkItemCancellation` | `dry_run`: none. Otherwise SQLite only. No provider, no worker, no Git change |
+| `.reopen_work_item(work_item_id, reason=...)` | `WorkItemSnapshot` | SQLite only: a `failed` WorkItem, or one left `running` by a refused execution, becomes resumable. No provider, no worker, no Git change |
+| `.approve_test_change(work_item_id, path=..., commit_sha=..., reason=None, dry_run=False)` | `ProtectedChangeApproval` | (engine >= 0.2.28) `dry_run`: none. Otherwise SQLite only. No provider, no worker, no Git change |
 | `.run(max_cycles=50, on_event=None, interrupt=None)` | `RunResult` | writes SQLite and Git and runs real provider executions; optional synchronous live events; setting the optional `threading.Event` interrupts like Ctrl+C from another thread (raises `KeyboardInterrupt`). `RunResult.post_merge` reports the smoke campaign of the last merge, when configured. (engine >= 0.2.25) `RunResult.check_diagnostics` names each QA command that did not pass with the end of its output, and `recovered` marks a check or a development stop overcome later in the same call |
 | `.run_campaign(stage, rerun=False, on_event=None)` | `CampaignReport` | (engine >= 0.2.24) runs the configured `post_merge`/`release` commands and records results. No provider, no worker, no Git change |
 | `.campaign_status()` | `tuple[CampaignReport, ...]` | none, strictly read-only: recorded evidence for the checked-out commit |
@@ -227,7 +229,7 @@ A loaded engine missing the checked API fails closed.
 
 ## Packaging
 
-AIDO Code depends on the engine release `ai-dev-orchestrator>=0.2.27,<0.3`;
+AIDO Code depends on the engine release `ai-dev-orchestrator>=0.2.28,<0.3`;
 `pyproject.toml` holds the current floor. Publish the engine first: the CI
 installs its released wheel.
 

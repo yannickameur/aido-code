@@ -217,6 +217,20 @@ class EngineClient:
             )
         return self._engine.run(max_cycles=max_cycles, on_event=on_event, interrupt=interrupt)
 
+    def approve_test_change(
+        self, work_item_id: str, *, path: str, commit_sha: str, reason: str | None = None, dry_run: bool = False,
+    ) -> Any:
+        """``OrchestratorEngine.approve_test_change`` (engine >= 0.2.28)."""
+        approve = getattr(self._engine, "approve_test_change", None)
+        if approve is None:
+            raise EngineCompatibilityError(
+                "installed ai-dev-orchestrator cannot approve a protected test change. Upgrade ai-dev-orchestrator."
+            )
+        return approve(work_item_id, path=path, commit_sha=commit_sha, reason=reason, dry_run=dry_run)
+
+    def reopen_work_item(self, work_item_id: str, *, reason: str) -> Any:
+        return self._engine.reopen_work_item(work_item_id, reason=reason)
+
     def reconcile_delivery(
         self, work_item_id: str, *, reason: str | None = None, dry_run: bool = False,
         requalify_with_merged_checks: bool = False,

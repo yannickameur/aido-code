@@ -48,16 +48,16 @@ released AIDO Code frontend and the current stable engine in a fresh environment
 python3.14 -m venv .venv
 . .venv/bin/activate
 pip install \
-  https://github.com/yannickameur/ai-dev-orchestrator/releases/download/v0.2.27/ai_dev_orchestrator-0.2.27-py3-none-any.whl \
-  https://github.com/yannickameur/aido-code/releases/download/v0.2.17/aido_code-0.2.17-py3-none-any.whl
+  https://github.com/yannickameur/ai-dev-orchestrator/releases/download/v0.2.28/ai_dev_orchestrator-0.2.28-py3-none-any.whl \
+  https://github.com/yannickameur/aido-code/releases/download/v0.2.18/aido_code-0.2.18-py3-none-any.whl
 ```
 
 For rollback, keep the previous AIDO environment and restore its
 launcher and compatible global worker registry together; do not downgrade
 packages in the new environment. See [BMAX deployment and rollback](docs/BMAX_DEPLOYMENT.md).
 
-This checkout targets AIDO Code v0.2.17 and requires
-`ai-dev-orchestrator>=0.2.27,<0.3`; the commands above install the current
+This checkout targets AIDO Code v0.2.18 and requires
+`ai-dev-orchestrator>=0.2.28,<0.3`; the commands above install the current
 releases. No sibling checkout
 and no manual worker configuration are needed: AIDO Code resolves its own
 global worker pool (see "Workers" below). For development, clone this
@@ -240,6 +240,25 @@ None is qualified for governed runs yet, so the engine does not admit them
 and falls back to other providers. The engine alone decides eligibility. For
 the dedicated Ollama endpoint, the registry and the rollback procedure, use
 the [BMAX deployment guide](docs/BMAX_DEPLOYMENT.md#current-local-workers).
+
+### NVIDIA workers
+
+The global registry on the reference host also declares four workers through
+OpenCode (`provider: nvidia`, `development` capability only):
+
+| Worker ID | Name | Model |
+|---|---|---|
+| vivi | Vivi | nemotron-3.5-super-vl-120b-a12b |
+| vidia | Vidia | nemotron-3.5-super-vl-120b-a12b |
+| vans | Vans | nemotron-3-ultra-550b-a55b |
+| vlad | Vlad | nemotron-3-ultra-550b-a55b |
+
+They need the `opencode` command and `NVIDIA_API_KEY` in the environment. Two
+workers on the same model never review each other: Vans or Vlad can review Vivi
+or Vidia, and the reverse. Before handing work to one of them, the engine
+(0.2.28 or later) checks that its model answers, and otherwise picks another
+worker. See the engine's
+[worker selection guide](https://github.com/yannickameur/ai-dev-orchestrator/blob/main/docs/PROJECT_CONFIG.md#worker-selection).
 
 ## Documentation
 

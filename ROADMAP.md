@@ -20,6 +20,7 @@ is plan. Lot priorities and engine lots are in the
 | 0.2.15 | 0.2.24 | QA `Stage:`, `aido campaign`, `aido release` | Published (GitHub Release) |
 | 0.2.16 | 0.2.25, 0.2.26 | Cause of a failed or cut check, `version --check` and start-up update notice, screen WorkItem template | Published (GitHub Release) |
 | 0.2.17 | 0.2.27 | Requires the engine that always closes worker stdin, so Codex never waits at start-up | Published (GitHub Release) |
+| 0.2.18 | 0.2.28 | `aido reopen` and `aido approve-test-change`; a resumed review always starts on the WorkItem's branch; an NVIDIA model must answer before it gets work | Published (GitHub Release) |
 
 CI installs the engine wheel from its GitHub Release: the engine release a
 version requires has to exist before that AIDO Code version is pushed.

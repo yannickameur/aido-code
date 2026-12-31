@@ -127,6 +127,23 @@ Contrôle : `aido status` doit afficher le lot `completed`, et `git tag -l 'feat
 
 `aido reconcile` ne modifie ni les branches ni l'historique et n'a pas de commande d'annulation. Pour revenir sur le changement lui-même, faites un `git revert` ordinaire sur `main`. Le détail des conditions est dans le guide Git du moteur (`docs/GIT_GOVERNANCE.md`).
 
+### Reprendre un lot échoué
+
+AIDO arrêté, rouvrez le lot : le prochain `aido run` repart du travail déjà commité. Cela vaut aussi pour un lot resté `running` après une exécution refusée par AIDO.
+
+```bash
+aido reopen wi-1 --reason "panne du worker, code relu"
+```
+
+Si une nouvelle règle produit oblige à modifier un test protégé, la QA refuse ce changement tant que vous ne l'avez pas approuvé. Lisez d'abord le diff affiché par le prévol :
+
+```bash
+aido approve-test-change wi-1 --file test/droits_test.py --commit <sha complet> --dry-run
+aido approve-test-change wi-1 --file test/droits_test.py --commit <sha complet> --reason "nouvelle règle X"
+```
+
+L'approbation vaut pour ce lot, ce fichier et ce contenu exact. Toute autre modification reste refusée.
+
 ### Abandonner un lot
 
 Un lot livré ou abandonné hors d'AIDO reste ouvert : le prochain `aido run` le reprendrait avec un nouveau worker. Passer le jalon en `DRAFT` ne ferme pas l'enregistrement. Annulez-le, AIDO arrêté :
