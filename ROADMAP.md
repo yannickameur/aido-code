@@ -80,6 +80,6 @@ Argv: [".venv/bin/python", "-m", "pytest", "-q", "-p", "no:cacheprovider"]
 
 ### Beyond that
 
-- M5 — Structured output (`text`/`json`/`stream-json`, built directly from `OrchestratorEngine` snapshot dataclasses): `À VOTER`.
-- M6 — `aido doctor` (read-only diagnostics): `À VOTER`.
+- Structured output (`text`/`json`/`stream-json`) is already described as implemented in `docs/CLI_SPEC.md`; no new milestone is needed for the existing interface.
+- M6 — `aido doctor` (installation, engine, workers, provider state and optional project diagnostics, read-only): `À VOTER`. Proposed scope: `docs/CLI_SPEC.md`. No diagnostic command is implemented yet.
 - M9+: only per real, demonstrated need: `À VOTER`.
