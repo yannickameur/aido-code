@@ -317,13 +317,12 @@ Proposed scope:
 - **Project (optional):** local manifest, roadmap and resources, Git state,
   active WorkItem and configured QA prerequisites. Do not execute QA or modify
   a WorkItem to diagnose it.
-- **Updates:** reuse the engine's existing `check_updates()` report; never
-  implement an independent updater.
 
-Default execution should be read-only and local, with no paid model call or
-worker execution. An explicit `--probe` is proposed to opt into bounded live
-provider checks using the existing probing API. A project-specific mode may
-be considered if a real use case requires one. Results should distinguish
+Default execution is read-only and local, with no model call or worker
+execution. An explicit `--probe` opts into bounded live provider checks and one
+ping per configured model; these are small real model calls, announced before
+they are made, and work without a project. `--project` adds the project in the
+current directory. Update checks are out of scope. Results distinguish
 `OK`, `WARNING`, `ERROR` and `UNKNOWN`, with the observed cause and a
 suggested operator action. An untested model must not be reported as healthy.
 

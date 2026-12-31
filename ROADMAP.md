@@ -76,8 +76,9 @@ Status: DRAFT (not executable).
 
 Implement `aido doctor` as a read-only diagnostic command using the engine's
 public health report. The initial local mode must not contact a provider or
-run a model. Optional `--probe` and `--project` only request existing engine
-checks; unavailable facts remain UNKNOWN.
+run a model. Optional `--probe` (provider checks and one ping per
+configured model, announced first) and `--project` only request engine checks;
+unavailable facts remain UNKNOWN.
 
 - WI-DOC-03: implement CLI rendering and exit codes after the engine publishes
   its WI-DOC-01 and WI-DOC-02 health API.
