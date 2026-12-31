@@ -299,12 +299,38 @@ dataclasses, serialized directly (see `docs/ENGINE_CONTRACT.md`): a
 stable API contract a script can depend on, never a parse of the
 human-readable terminal rendering.
 
-## `aido doctor`
+## `aido doctor` (planned, not implemented)
 
-Read-only diagnostics, covering (as far as each can honestly be
-determined without side effects): engine version, config, project
-state, Git, Ralph, providers, workers, observable quota, QA, permission
-mode.
+Purpose: diagnose whether AIDO can safely start or resume governed work. It
+is not an alternative to `status`, `validate`, QA or a full provider test.
+
+Proposed scope:
+
+- **Installation:** installed AIDO Code, engine, Python and Ralph versions;
+  dependency compatibility and availability of required executables.
+- **Configuration and state:** readable global worker registry, valid worker
+  profiles, accessible state stores, and relevant permission settings. An
+  inaccessible or unverified component is `UNKNOWN`, not healthy by default.
+- **Workers:** enabled/disabled state, declared capability and model,
+  executable/authentication prerequisites, eligibility and provider state.
+  Report observable quota and reset only when the provider exposes them.
+- **Project (optional):** local manifest, roadmap and resources, Git state,
+  active WorkItem and configured QA prerequisites. Do not execute QA or modify
+  a WorkItem to diagnose it.
+
+Default execution is read-only and local, with no model call or worker
+execution. An explicit `--probe` opts into bounded live provider checks and one
+ping per configured model; these are small real model calls, announced before
+they are made, and work without a project. `--project` adds the project in the
+current directory. Update checks are out of scope. Results distinguish
+`OK`, `WARNING`, `ERROR` and `UNKNOWN`, with the observed cause and a
+suggested operator action. An untested model must not be reported as healthy.
+
+Do not repair automatically, download, install, alter configuration, change
+Git or update SQLite. Probe effects, cost and timeouts must be explicit.
+These are proposed requirements, not flags or behavior available today. The
+engine owns the underlying diagnostic facts; AIDO Code only renders its
+public results. Implementation requires a separately approved milestone.
 
 ## Future commands
 

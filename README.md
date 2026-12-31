@@ -26,6 +26,23 @@ merge. AIDO Code never makes any of those decisions itself; see
 See the [roadmap](ROADMAP.md) for current work, acceptance criteria and
 governed delivery records.
 
+## Available capabilities
+
+| Area | Available behavior |
+|---|---|
+| Governed execution | Worker selection by capability and availability; DEV A, independent DEV B, DEV FIX and durable resume. |
+| Quality | Deterministic SHA-bound QA, protected-test change approval, workitem/post-merge/release campaigns, and a release gate that does not publish. |
+| Git recovery | Governed merge, explicit `reconcile` after a manual delivery, `cancel` for abandoned work and `reopen` for eligible failed work. |
+| Worker reliability | Progress-gated DEV budgets, failure causes passed to DEV FIX, structured Codex quota refusal, closed stdin, NVIDIA model response check before assignment. |
+| Interfaces | Project-declared visual references and scoped UX/UI guides; the reviewer checks the referenced screens. Native backend skills are not automatically loaded by AIDO. |
+| Observability | Worker/provider status and optional live probes, version checks, and structured `--output json` / `stream-json` output. |
+
+A probe reports only the provider facts it can observe; it does not prove
+that every configured worker can complete a development task. `aido doctor`
+is not yet implemented. Its proposed diagnostic contract is in
+[`docs/CLI_SPEC.md`](docs/CLI_SPEC.md#aido-doctor-planned-not-implemented).
+
+
 In an interactive terminal, `aido` opens a Textual interface, in French by
 default (`--lang en` or `AIDO_LANG=en` for English): the input stays at the
 bottom, the conversation and live engine events scroll above, Up/Down

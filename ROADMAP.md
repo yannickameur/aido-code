@@ -70,6 +70,27 @@ Argv: [".venv/bin/python", "-m", "pytest", "-q", "-p", "no:cacheprovider"]
 
 - Any engine change, monetary cost and any automatic decision.
 
+## Next proposed lot — M6 Doctor
+
+Status: DRAFT (not executable).
+
+Implement `aido doctor` as a read-only diagnostic command using the engine's
+public health report. The initial local mode must not contact a provider or
+run a model. Optional `--probe` (provider checks and one ping per
+configured model, announced first) and `--project` only request engine checks;
+unavailable facts remain UNKNOWN.
+
+- WI-DOC-03: implement CLI rendering and exit codes after the engine publishes
+  its WI-DOC-01 and WI-DOC-02 health API.
+- Required QA: full offline frontend suite on Python 3.14 and simulated engine
+  cases for unavailable providers, absent projects, incomplete config, partial
+  probe failures, and output in French and English.
+- Scope and acceptance criteria: [engine Doctor specification](https://github.com/yannickameur/ai-dev-orchestrator/blob/main/docs/DOCTOR_SPEC.md).
+
+This proposal does not activate or replace the current `phase-metrics-frontend`
+milestone. Operator approval and a compatible published engine are required
+before implementation.
+
 ## Future work
 
 ### With other engine lots
@@ -80,6 +101,6 @@ Argv: [".venv/bin/python", "-m", "pytest", "-q", "-p", "no:cacheprovider"]
 
 ### Beyond that
 
-- M5 — Structured output (`text`/`json`/`stream-json`, built directly from `OrchestratorEngine` snapshot dataclasses): `À VOTER`.
-- M6 — `aido doctor` (read-only diagnostics): `À VOTER`.
+- Structured output (`text`/`json`/`stream-json`) is already described as implemented in `docs/CLI_SPEC.md`; no new milestone is needed for the existing interface.
+- M6 — `aido doctor`: prepared as a DRAFT proposed lot above, not implemented.
 - M9+: only per real, demonstrated need: `À VOTER`.
